@@ -24,45 +24,59 @@ check_port() {
 
     echo "🔍 Checking port ${port} (${label})..."
 
+    # Primary check: Docker containers with published port
+    local docker_containers
+    docker_containers=$(docker ps --filter publish=${port} --format '{{.ID}} {{.Names}}' 2>/dev/null)
+
+    if [ -n "$docker_containers" ]; then
+        while IFS= read -r line; do
+            local cid cname
+            cid=$(echo "$line" | awk '{print $1}')
+            cname=$(echo "$line" | awk '{print $2}')
+            echo "⚠️  Port ${port} is used by Docker container: ${cname} (${cid})"
+            echo "   [1] Stop the container"
+            echo "   [2] Keep it running and exit"
+            read -r -p "   Choose [1/2]: " choice
+            case "$choice" in
+                1)
+                    docker stop "$cid" >/dev/null 2>&1 && echo "   ✓ Container ${cname} stopped." || { echo "   ❌ Failed to stop container."; exit 1; }
+                    ;;
+                *)
+                    echo "   Exiting. Please free port ${port} and try again."
+                    exit 1
+                    ;;
+            esac
+        done <<< "$docker_containers"
+        return 0
+    fi
+
+    # Secondary check: lsof for non-Docker processes
     if ! lsof -Pi :${port} -sTCP:LISTEN -t >/dev/null 2>&1; then
         echo "✓ Port ${port} is free."
         return 0
     fi
 
-    # Identify what is using the port
     local pids
     pids=$(lsof -Pi :${port} -sTCP:LISTEN -t 2>/dev/null)
 
-    # Check if a Docker container is using it
-    local container_id=""
-    for pid in $pids; do
-        # Walk up the process tree to find a containerd-shim or docker-proxy
-        local ancestor
-        ancestor=$pid
-        while [ "$ancestor" != "1" ] && [ -n "$ancestor" ]; do
-            comm=$(cat /proc/$ancestor/comm 2>/dev/null || echo "")
-            case "$comm" in
-                docker-proxy|docker-containerd-shim|containerd-shim)
-                    # Find the container name from docker-proxy args
-                    container_id=$(docker ps --filter publish=${port} --format '{{.ID}} {{.Names}}' 2>/dev/null | head -1)
-                    break 2
-                    ;;
-            esac
-            ancestor=$(awk '/^PPid:/{print $2}' /proc/$ancestor/status 2>/dev/null)
-        done
-    done
-
-    if [ -n "$container_id" ]; then
-        local cid cname
-        cid=$(echo "$container_id" | awk '{print $1}')
-        cname=$(echo "$container_id" | awk '{print $2}')
-        echo "⚠️  Port ${port} is used by Docker container: ${cname} (${cid})"
-        echo "   [1] Stop the container"
+    # Check if it is the system MySQL/MariaDB service
+    if systemctl is-active --quiet mysql 2>/dev/null || systemctl is-active --quiet mariadb 2>/dev/null; then
+        local svc
+        systemctl is-active --quiet mysql 2>/dev/null && svc="mysql" || svc="mariadb"
+        echo "⚠️  Port ${port} is used by system service: ${svc}"
+        echo "   [1] Stop ${svc}"
         echo "   [2] Keep it running and exit"
         read -r -p "   Choose [1/2]: " choice
         case "$choice" in
             1)
-                docker stop "$cid" >/dev/null 2>&1 && echo "   ✓ Container ${cname} stopped." || { echo "   ❌ Failed to stop container."; exit 1; }
+                sudo systemctl stop "$svc"
+                sleep 2
+                if lsof -Pi :${port} -sTCP:LISTEN -t >/dev/null 2>&1; then
+                    echo "   ❌ Port ${port} is still in use after stopping ${svc}."
+                    lsof -Pi :${port} -sTCP:LISTEN
+                    exit 1
+                fi
+                echo "   ✓ ${svc} stopped, port ${port} is now free."
                 ;;
             *)
                 echo "   Exiting. Please free port ${port} and try again."
@@ -70,56 +84,28 @@ check_port() {
                 ;;
         esac
     else
-        # Not a Docker container – show the process info
         echo "⚠️  Port ${port} is used by:"
         lsof -Pi :${port} -sTCP:LISTEN 2>/dev/null
-
-        # Check if it is the system MySQL/MariaDB service
-        if systemctl is-active --quiet mysql 2>/dev/null || systemctl is-active --quiet mariadb 2>/dev/null; then
-            local svc
-            systemctl is-active --quiet mysql 2>/dev/null && svc="mysql" || svc="mariadb"
-            echo "   Detected system service: ${svc}"
-            echo "   [1] Stop ${svc}"
-            echo "   [2] Keep it running and exit"
-            read -r -p "   Choose [1/2]: " choice
-            case "$choice" in
-                1)
-                    sudo systemctl stop "$svc"
-                    sleep 2
-                    if lsof -Pi :${port} -sTCP:LISTEN -t >/dev/null 2>&1; then
-                        echo "   ❌ Port ${port} is still in use after stopping ${svc}."
-                        lsof -Pi :${port} -sTCP:LISTEN
-                        exit 1
-                    fi
-                    echo "   ✓ ${svc} stopped, port ${port} is now free."
-                    ;;
-                *)
-                    echo "   Exiting. Please free port ${port} and try again."
+        echo "   [1] Kill the process(es)"
+        echo "   [2] Exit"
+        read -r -p "   Choose [1/2]: " choice
+        case "$choice" in
+            1)
+                for pid in $pids; do
+                    kill "$pid" 2>/dev/null
+                done
+                sleep 2
+                if lsof -Pi :${port} -sTCP:LISTEN -t >/dev/null 2>&1; then
+                    echo "   ❌ Port ${port} is still in use."
                     exit 1
-                    ;;
-            esac
-        else
-            echo "   [1] Kill the process(es)"
-            echo "   [2] Exit"
-            read -r -p "   Choose [1/2]: " choice
-            case "$choice" in
-                1)
-                    for pid in $pids; do
-                        kill "$pid" 2>/dev/null
-                    done
-                    sleep 2
-                    if lsof -Pi :${port} -sTCP:LISTEN -t >/dev/null 2>&1; then
-                        echo "   ❌ Port ${port} is still in use."
-                        exit 1
-                    fi
-                    echo "   ✓ Process stopped, port ${port} is now free."
-                    ;;
-                *)
-                    echo "   Exiting. Please free port ${port} and try again."
-                    exit 1
-                    ;;
-            esac
-        fi
+                fi
+                echo "   ✓ Process stopped, port ${port} is now free."
+                ;;
+            *)
+                echo "   Exiting. Please free port ${port} and try again."
+                exit 1
+                ;;
+        esac
     fi
 }
 
