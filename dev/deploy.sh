@@ -30,9 +30,12 @@ ssh eclabs-vm06-web "cd /var/kunden/webs/ruben/www/fairnestplan.z11.de && \
     echo 'Installing composer dependencies from lock...' && \
     composer install --no-dev --optimize-autoloader --ignore-platform-req=php && \
     rm -rf tmp/cache/* && \
-    echo '� Fixing file ownership for fpm user...' && \
+    echo 'Fixing file ownership for fpm user...' && \
     chown -R w-fairnestplan-z11-de:w-fairnestplan-z11-de . && \
-    echo '��️  Running database migrations...' && \
+    echo 'Ensuring FPM pool is configured for the current webroot...' && \
+    fpm-pool-ensure.sh fairnestplan.z11.de ruben 8.4 && \
+    systemctl reload nginx && \
+    echo 'Running database migrations...' && \
     bin/cake migrations migrate && \
     echo '✅ Deployment completed!'"
 
