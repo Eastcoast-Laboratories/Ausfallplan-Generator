@@ -828,6 +828,7 @@ class SchedulesController extends AppController
         $this->set('daysCount', $reportData['daysCount']);
         $this->set('childStats', $reportData['childStats']);
         $this->set('waitlist', $reportData['waitlist'] ?? []);
+        $this->set('waitlistDisplay', $reportData['waitlistDisplay'] ?? []);
         $this->set('alwaysAtEnd', $reportData['alwaysAtEnd'] ?? []);
         $this->set('grid', $gridData['grid'] ?? []);
         $this->set('gridMetadata', $gridData['metadata'] ?? []);
@@ -889,9 +890,7 @@ class SchedulesController extends AppController
      */
     public function exportCsv($id = null)
     {
-        $schedule = $this->Schedules->get($id, [
-            'contain' => ['Organizations'],
-        ]);
+        $schedule = $this->Schedules->get($id, contain: ['Organizations']);
         
         // Permission check: User must be member of schedule's organization
         if (!$this->hasOrgRole($schedule->organization_id)) {
@@ -929,8 +928,9 @@ class SchedulesController extends AppController
         
         // Split days into 4-day blocks
         $days = $reportData['days'];
-        $waitlist = $reportData['waitlist'];
+        $waitlistDisplay = $reportData['waitlistDisplay'];
         $alwaysAtEnd = $reportData['alwaysAtEnd'];
+        $childStats = $reportData['childStats'];
         $dayBlocks = array_chunk($days, 4, true);
         
         // Calculate max rows needed
@@ -987,22 +987,22 @@ class SchedulesController extends AppController
                 if ($isFirstBlock) {
                     $row[] = ''; // Spacer
                     
-                    if ($rowIdx < count($waitlist)) {
-                        $child = $waitlist[$rowIdx];
+                    if ($rowIdx < count($waitlistDisplay)) {
+                        $entry = $waitlistDisplay[$rowIdx];
+                        $child = $entry['child'];
                         $childId = $child->id;
                         $stats = isset($childStats[$childId]) ? $childStats[$childId] : ['daysCount' => 0, 'firstOnWaitlistCount' => 0];
-                        
                         $row[] = $child->name;
                         $row[] = $child->is_integrative ? 2 : 1;
                         $row[] = $stats['daysCount'];
                         $row[] = $stats['firstOnWaitlistCount'];
-                    } elseif ($rowIdx == count($waitlist) + 1 && !empty($alwaysAtEnd)) {
+                    } elseif ($rowIdx == count($waitlistDisplay) + 1 && !empty($alwaysAtEnd)) {
                         $row[] = __('Always at end').':';
                         $row[] = '';
                         $row[] = '';
                         $row[] = '';
-                    } elseif ($rowIdx > count($waitlist) + 1 && !empty($alwaysAtEnd)) {
-                        $alwaysAtEndIdx = $rowIdx - count($waitlist) - 2;
+                    } elseif ($rowIdx > count($waitlistDisplay) + 1 && !empty($alwaysAtEnd)) {
+                        $alwaysAtEndIdx = $rowIdx - count($waitlistDisplay) - 2;
                         if ($alwaysAtEndIdx < count($alwaysAtEnd)) {
                             $childData = $alwaysAtEnd[$alwaysAtEndIdx];
                             $row[] = $childData['child']->name;
@@ -1035,7 +1035,7 @@ class SchedulesController extends AppController
         // Convert to CSV string
         $output = fopen('php://temp', 'r+');
         foreach ($csv as $row) {
-            fputcsv($output, $row, ';');
+            fputcsv($output, $row, ';', '"', '\\');
         }
         rewind($output);
         $csvContent = stream_get_contents($output);
@@ -1085,7 +1085,7 @@ class SchedulesController extends AppController
         $reportData = $reportService->generateReportData((int)$id, $daysCount, $locale);
         
         $days = $reportData['days'];
-        $waitlist = $reportData['waitlist'];
+        $waitlistDisplay = $reportData['waitlistDisplay'];
         $alwaysAtEnd = $reportData['alwaysAtEnd'];
         $childStats = $reportData['childStats'];
         $dayBlocks = array_chunk($days, 4, true);
@@ -1126,7 +1126,7 @@ class SchedulesController extends AppController
             
             // For first block: account for extra waitlist rows if needed
             if ($isFirstBlock) {
-                $waitlistRows = count($waitlist);
+                $waitlistRows = count($waitlistDisplay);
                 $alwaysAtEndRows = !empty($alwaysAtEnd) ? count($alwaysAtEnd) + 2 : 0;
                 $totalWaitlistRows = $waitlistRows + $alwaysAtEndRows;
                 $dayBlockRows = $maxChildrenPerDay + 2; // children + sum + first-on-waitlist
@@ -1187,7 +1187,7 @@ class SchedulesController extends AppController
             
             // For first block: may need more rows for waitlist + "Always at end" children
             if ($isFirstBlock) {
-                $waitlistRows = count($waitlist);
+                $waitlistRows = count($waitlistDisplay);
                 $alwaysAtEndRows = !empty($alwaysAtEnd) ? count($alwaysAtEnd) + 2 : 0; // +2 for label and spacing
                 $totalWaitlistRows = $waitlistRows + $alwaysAtEndRows;
                 $rowsPerBlock = max($rowsPerBlock, $totalWaitlistRows);
@@ -1245,11 +1245,11 @@ class SchedulesController extends AppController
                 if ($isFirstBlock) {
                     $col++; // Spacer
                     
-                    if ($rowIdx < count($waitlist)) {
-                        $child = $waitlist[$rowIdx];
+                    if ($rowIdx < count($waitlistDisplay)) {
+                        $entry = $waitlistDisplay[$rowIdx];
+                        $child = $entry['child'];
                         $childId = $child->id;
                         $stats = isset($childStats[$childId]) ? $childStats[$childId] : ['daysCount' => 0, 'firstOnWaitlistCount' => 0];
-                        
                         $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . $currentRow;
                         $sheet->getCell($cellCoord)->setValue($child->name);
                         $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col + 1) . $currentRow;
@@ -1273,11 +1273,11 @@ class SchedulesController extends AppController
                         $sheet->getCell($cellCoord)->setValue($firstOnWaitlistFormula);
                         // Format: small font, gray color
                         $sheet->getStyle($cellCoord)->getFont()->setSize(8)->getColor()->setRGB('808080');
-                    } elseif ($rowIdx == count($waitlist) + 1 && !empty($alwaysAtEnd)) {
+                    } elseif ($rowIdx == count($waitlistDisplay) + 1 && !empty($alwaysAtEnd)) {
                         $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . $currentRow;
                         $sheet->getCell($cellCoord)->setValue(__('Always at end') . ':');
-                    } elseif ($rowIdx > count($waitlist) + 1 && !empty($alwaysAtEnd)) {
-                        $alwaysAtEndIdx = $rowIdx - count($waitlist) - 2;
+                    } elseif ($rowIdx > count($waitlistDisplay) + 1 && !empty($alwaysAtEnd)) {
+                        $alwaysAtEndIdx = $rowIdx - count($waitlistDisplay) - 2;
                         if ($alwaysAtEndIdx < count($alwaysAtEnd)) {
                             $childData = $alwaysAtEnd[$alwaysAtEndIdx];
                             $childId = $childData['child']->id;

@@ -14,11 +14,6 @@ use Cake\ORM\TableRegistry;
 class ReportService
 {
     /**
-     * Enable debug logging for waitlist
-     */
-    private const DEBUG_WAITLIST = false;
-    
-    /**
      * Animal names for days (German)
      */
     private const ANIMAL_NAMES = [
@@ -183,6 +178,16 @@ class ReportService
         // Generate day boxes using sorted children with sibling logic
         $days = $this->generateDaysWithSiblings($daysCount, $sortedChildren, $schedule->capacity_per_day ?? 9, $animalNamesSequence);
 
+        $waitlistChildData = [];
+        foreach ($waitlist as $child) {
+            $waitlistChildData[] = [
+                'child' => $child,
+                'is_integrative' => $child->is_integrative,
+                'sibling_group_id' => $child->sibling_group_id,
+            ];
+        }
+        $waitlistDisplay = $this->buildWaitlistDisplayEntries($waitlistChildData);
+
         // Find "always at end" children - those with schedule_id but NO waitlist_order
         $alwaysAtEnd = $this->getAssignedChildren($scheduleId);
 
@@ -193,6 +198,7 @@ class ReportService
             'schedule' => $schedule,
             'days' => $days,
             'waitlist' => $waitlist,
+            'waitlistDisplay' => $waitlistDisplay,
             'alwaysAtEnd' => $alwaysAtEnd,
             'daysCount' => $daysCount,
             'childStats' => $childStats,
@@ -353,58 +359,6 @@ class ReportService
             return $a['child']->waitlist_order <=> $b['child']->waitlist_order;
         });
         
-        // Analyze: Find consecutive sibling groups in waitlist
-        $consecutiveSiblings = []; // [sibling_group_id => [child_ids]]
-        for ($idx = 0; $idx < count($waitlistChildren); $idx++) {
-            $child = $waitlistChildren[$idx];
-            if (!$child['sibling_group_id']) continue;
-            
-            $siblingGroupId = $child['sibling_group_id'];
-            if (isset($consecutiveSiblings[$siblingGroupId])) continue;
-            
-            // Collect consecutive siblings from this group
-            $groupChildren = [$child['child']->id];
-            $j = $idx + 1;
-            while ($j < count($waitlistChildren)) {
-                $nextChild = $waitlistChildren[$j];
-                if ($nextChild['sibling_group_id'] == $siblingGroupId) {
-                    $groupChildren[] = $nextChild['child']->id;
-                    $j++;
-                } else {
-                    break;
-                }
-            }
-            
-            if (count($groupChildren) > 1) {
-                $consecutiveSiblings[$siblingGroupId] = $groupChildren;
-            }
-        }
-        
-        // Helper function to refill queue with all children
-        $refillQueue = function() use ($waitlistChildren, $consecutiveSiblings) {
-            $queue = [];
-            $skipUntilIndex = -1;
-            for ($idx = 0; $idx < count($waitlistChildren); $idx++) {
-                if ($idx <= $skipUntilIndex) continue;
-                
-                $child = $waitlistChildren[$idx];
-                $siblingGroupId = $child['sibling_group_id'];
-                
-                if ($siblingGroupId && isset($consecutiveSiblings[$siblingGroupId])) {
-                    $groupChildren = $consecutiveSiblings[$siblingGroupId];
-                    $firstChildId = $groupChildren[0];
-                    // Add first child N times (N = number of siblings)
-                    foreach ($groupChildren as $sibId) {
-                        $queue[] = $firstChildId;
-                    }
-                    $skipUntilIndex = $idx + count($groupChildren) - 1;
-                } else {
-                    $queue[] = $child['child']->id;
-                }
-            }
-            return $queue;
-        };
-        
         // STEP 1: Generate days with children (without firstOnWaitlist yet)
         // Use proper round-robin with overflow queue
         $overflowQueue = []; // Units that didn't fit in previous day
@@ -504,91 +458,15 @@ class ReportService
         }
         
         // STEP 2: Generate firstOnWaitlist assignments
-        // Try different start indices until all non-sibling children appear
-        $bestAssignments = null;
-        for ($startIdx = 0; $startIdx < count($waitlistChildren); $startIdx++) {
-            $assignments = $this->generateFirstOnWaitlistAssignments(
-                $daysCount,
-                $days,
-                $waitlistChildren,
-                $consecutiveSiblings,
-                $startIdx
-            );
-            
-            if ($this->allNonSiblingChildrenAppear($assignments, $waitlistChildren)) {
-                $bestAssignments = $assignments;
-                if (self::DEBUG_WAITLIST) {
-                    error_log("Found valid assignment with startIndex=$startIdx");
-                }
-                break;
-            }
-        }
-        
-        // If no valid assignment found, use first attempt
-        if (!$bestAssignments) {
-            $bestAssignments = $this->generateFirstOnWaitlistAssignments(
-                $daysCount,
-                $days,
-                $waitlistChildren,
-                $consecutiveSiblings,
-                0
-            );
-            if (self::DEBUG_WAITLIST) {
-                error_log("No valid assignment found, using startIndex=0");
-            }
-        }
+        $assignments = $this->generateFirstOnWaitlistAssignments(
+            $daysCount,
+            $days,
+            $waitlistChildren
+        );
         
         // Apply assignments to days
         foreach ($days as $i => $day) {
-            $days[$i]['firstOnWaitlistChild'] = $bestAssignments[$i] ?? null;
-        }
-        
-        // STEP 2.5: Balance sibling appearances
-        // If one sibling appears much more than another, try to swap
-        $days = $this->balanceSiblingAppearances($days, $waitlistChildren, $consecutiveSiblings);
-        
-        // STEP 3: Generate debug logs (if enabled)
-        if (self::DEBUG_WAITLIST) {
-            // Regenerate with debug logging
-            $firstOnWaitlistQueue = $refillQueue();
-            
-            for ($i = 0; $i < $daysCount; $i++) {
-                $debugLog = [];
-                $debugLog[] = "=== Tag " . ($i + 1) . " ===";
-                
-                // Show queue with names
-                $queueNames = [];
-                foreach ($firstOnWaitlistQueue as $qid) {
-                    foreach ($waitlistChildren as $wc) {
-                        if ($wc['child']->id == $qid) {
-                            $queueNames[] = $wc['child']->name;
-                            break;
-                        }
-                    }
-                }
-                $debugLog[] = "Queue: [" . implode(", ", $queueNames) . "]";
-                
-                if ($days[$i]['firstOnWaitlistChild']) {
-                    $usedName = $days[$i]['firstOnWaitlistChild']['child']->name;
-                    
-                    // Check if this was swapped
-                    if (isset($days[$i]['swappedSibling'])) {
-                        $swap = $days[$i]['swappedSibling'];
-                        $debugLog[] = "✓ Verwendet: " . $usedName . " (getauscht von " . $swap['from'] . " → " . $swap['to'] . " für Balance)";
-                    } else {
-                        $debugLog[] = "✓ Verwendet: " . $usedName;
-                    }
-                    
-                    // Remove from queue
-                    $usedId = $days[$i]['firstOnWaitlistChild']['child']->id;
-                    $key = array_search($usedId, $firstOnWaitlistQueue);
-                    if ($key !== false) {
-                        array_splice($firstOnWaitlistQueue, $key, 1);
-                    }
-                }
-                
-                $days[$i]['debugLog'] = $debugLog;
-            }
+            $days[$i]['firstOnWaitlistChild'] = $assignments[$i] ?? null;
         }
         
         return $days;
@@ -748,259 +626,184 @@ class ReportService
     }
 
     /**
-     * Generate firstOnWaitlist assignments starting from a specific waitlist index
-     * 
+     * Generate firstOnWaitlist assignments in waitlist order
+     *
+     * Children that cannot be used because they are already assigned to the day
+     * are deferred and get priority on the following days. Sibling groups are
+     * represented by their first child once per group member.
+     *
      * @param int $daysCount Number of days
      * @param array $days Array of days with children
      * @param array $waitlistChildren Flat list of waitlist children
-     * @param array $consecutiveSiblings Map of consecutive sibling groups
-     * @param int $startIndex Starting index in waitlist (0-based)
      * @return array Array of firstOnWaitlistChild for each day
      */
     private function generateFirstOnWaitlistAssignments(
         int $daysCount,
         array $days,
-        array $waitlistChildren,
-        array $consecutiveSiblings,
-        int $startIndex
+        array $waitlistChildren
     ): array {
-        // Helper function to refill queue with all children
-        $refillQueue = function() use ($waitlistChildren, $consecutiveSiblings, $startIndex) {
-            $queue = [];
-            $skipUntilIndex = -1;
-            
-            // Start from startIndex and wrap around
-            $totalChildren = count($waitlistChildren);
-            for ($offset = 0; $offset < $totalChildren; $offset++) {
-                $idx = ($startIndex + $offset) % $totalChildren;
-                
-                if ($idx <= $skipUntilIndex && $offset < $startIndex) continue;
-                
-                $child = $waitlistChildren[$idx];
-                $siblingGroupId = $child['sibling_group_id'];
-                
-                if ($siblingGroupId && isset($consecutiveSiblings[$siblingGroupId])) {
-                    $groupChildren = $consecutiveSiblings[$siblingGroupId];
-                    $firstChildId = $groupChildren[0];
-                    foreach ($groupChildren as $sibId) {
-                        $queue[] = $firstChildId;
-                    }
-                    $skipUntilIndex = $idx + count($groupChildren) - 1;
-                } else {
-                    $queue[] = $child['child']->id;
-                }
-            }
-            return $queue;
-        };
-        
-        $firstOnWaitlistQueue = $refillQueue();
+        $rotation = $this->buildFirstOnWaitlistRotation($waitlistChildren);
+        $rotationCount = count($rotation);
+        $deferredQueue = [];
+        $currentIndex = 0;
         $assignments = [];
-        
+
         for ($i = 0; $i < $daysCount; $i++) {
             $dayChildren = $days[$i]['children'] ?? [];
-            $firstOnWaitlistChild = null;
-            
-            if (!empty($waitlistChildren)) {
-                $triedCount = 0;
-                $queueSize = count($firstOnWaitlistQueue);
-                
-                while ($triedCount < $queueSize && !$firstOnWaitlistChild) {
-                    $childId = $firstOnWaitlistQueue[$triedCount];
-                    $triedCount++;
-                    
-                    $candidate = null;
-                    foreach ($waitlistChildren as $wc) {
-                        if ($wc['child']->id == $childId) {
-                            $candidate = $wc;
-                            break;
-                        }
-                    }
-                    
-                    if (!$candidate) continue;
-                    
-                    $isInDay = false;
-                    foreach ($dayChildren as $dc) {
-                        if ($dc['child']->id == $candidate['child']->id) {
-                            $isInDay = true;
-                            break;
-                        }
-                    }
-                    
-                    if (!$isInDay) {
-                        array_splice($firstOnWaitlistQueue, $triedCount - 1, 1);
-                        $firstOnWaitlistChild = $candidate;
+            $selectedChildId = null;
+
+            if ($rotationCount > 0) {
+                $remainingDeferredQueue = [];
+                foreach ($deferredQueue as $childId) {
+                    if ($selectedChildId === null && !$this->isChildInDay($childId, $dayChildren)) {
+                        $selectedChildId = $childId;
+                    } else {
+                        $remainingDeferredQueue[] = $childId;
                     }
                 }
-                
-                // If no child found, refill and try again
-                if (!$firstOnWaitlistChild && $triedCount >= $queueSize) {
-                    $newChildren = $refillQueue();
-                    foreach ($newChildren as $childId) {
-                        $firstOnWaitlistQueue[] = $childId;
-                    }
-                    
-                    $triedCount = 0;
-                    $queueSize = count($firstOnWaitlistQueue);
-                    while ($triedCount < $queueSize && !$firstOnWaitlistChild) {
-                        $childId = $firstOnWaitlistQueue[$triedCount];
-                        $triedCount++;
-                        
-                        $candidate = null;
-                        foreach ($waitlistChildren as $wc) {
-                            if ($wc['child']->id == $childId) {
-                                $candidate = $wc;
-                                break;
-                            }
-                        }
-                        
-                        if (!$candidate) continue;
-                        
-                        $isInDay = false;
-                        foreach ($dayChildren as $dc) {
-                            if ($dc['child']->id == $candidate['child']->id) {
-                                $isInDay = true;
-                                break;
-                            }
-                        }
-                        
-                        if (!$isInDay) {
-                            array_splice($firstOnWaitlistQueue, $triedCount - 1, 1);
-                            $firstOnWaitlistChild = $candidate;
+                $deferredQueue = $remainingDeferredQueue;
+
+                if ($selectedChildId === null) {
+                    $scannedCount = 0;
+                    while ($scannedCount < $rotationCount) {
+                        $childId = $rotation[$currentIndex];
+                        $currentIndex = ($currentIndex + 1) % $rotationCount;
+                        $scannedCount++;
+
+                        if ($this->isChildInDay($childId, $dayChildren)) {
+                            $deferredQueue[] = $childId;
+                        } else {
+                            $selectedChildId = $childId;
+                            break;
                         }
                     }
                 }
             }
-            
-            $assignments[] = $firstOnWaitlistChild;
+
+            $assignments[] = $selectedChildId !== null
+                ? $this->findWaitlistChildById($waitlistChildren, $selectedChildId)
+                : null;
         }
-        
+
         return $assignments;
     }
 
     /**
-     * Check if all non-sibling children appear at least once in assignments
-     * 
-     * @param array $assignments Array of firstOnWaitlistChild assignments
-     * @param array $waitlistChildren Flat list of waitlist children
-     * @return bool True if all non-sibling children appear at least once
+     * Build the effective first-on-waitlist rotation
+     *
+     * @param array $waitlistChildren Flat list of waitlist children ordered by waitlist_order
+     * @return array List of child IDs in rotation order
      */
-    private function allNonSiblingChildrenAppear(array $assignments, array $waitlistChildren): bool
+    private function buildFirstOnWaitlistRotation(array $waitlistChildren): array
     {
-        // Get all non-sibling child IDs
-        $nonSiblingChildIds = [];
-        foreach ($waitlistChildren as $wc) {
-            if (!$wc['sibling_group_id']) {
-                $nonSiblingChildIds[] = $wc['child']->id;
+        $rotation = [];
+        foreach ($this->buildWaitlistDisplayEntries($waitlistChildren) as $entry) {
+            if (!$entry['sibling_group_id']) {
+                $rotation[] = $entry['child']->id;
+            } elseif ($entry['sibling_group_position'] === 1) {
+                for ($slot = 0; $slot < $entry['sibling_group_size']; $slot++) {
+                    $rotation[] = $entry['child']->id;
+                }
             }
         }
-        
-        // Get all child IDs that appear in assignments
-        $appearingChildIds = [];
-        foreach ($assignments as $assignment) {
-            if ($assignment) {
-                $appearingChildIds[] = $assignment['child']->id;
-            }
-        }
-        
-        // Check if all non-sibling children appear
-        foreach ($nonSiblingChildIds as $childId) {
-            if (!in_array($childId, $appearingChildIds)) {
-                return false;
-            }
-        }
-        
-        return true;
+
+        return $rotation;
     }
 
     /**
-     * Balance sibling GROUP appearances in firstOnWaitlist
-     * If one sibling GROUP appears much more than another GROUP, swap first children between groups
-     * 
-     * @param array $days Array of days with assignments
-     * @param array $waitlistChildren Flat list of waitlist children
-     * @param array $consecutiveSiblings Map of consecutive sibling groups
-     * @return array Modified days array
+     * Build display entries for the effective waitlist rotation
+     *
+     * @param array $waitlistChildren Flat list of waitlist children ordered by waitlist_order
+     * @return array Display entries with sibling-group metadata
      */
-    private function balanceSiblingAppearances(array $days, array $waitlistChildren, array $consecutiveSiblings): array
+    private function buildWaitlistDisplayEntries(array $waitlistChildren): array
     {
-        // Count appearances per SIBLING GROUP (not per child!)
-        $groupAppearances = [];
-        $childToGroup = []; // Map child ID to group ID
-        
-        foreach ($consecutiveSiblings as $groupId => $siblingIds) {
-            $groupAppearances[$groupId] = 0;
-            foreach ($siblingIds as $sibId) {
-                $childToGroup[$sibId] = $groupId;
+        $childrenBySiblingGroup = [];
+        foreach ($waitlistChildren as $childData) {
+            $siblingGroupId = $childData['sibling_group_id'];
+            if ($siblingGroupId) {
+                if (!isset($childrenBySiblingGroup[$siblingGroupId])) {
+                    $childrenBySiblingGroup[$siblingGroupId] = [];
+                }
+                $childrenBySiblingGroup[$siblingGroupId][] = $childData;
             }
         }
-        
-        // Count how often each GROUP appears
-        foreach ($days as $day) {
-            if ($day['firstOnWaitlistChild']) {
-                $childId = $day['firstOnWaitlistChild']['child']->id;
-                if (isset($childToGroup[$childId])) {
-                    $groupId = $childToGroup[$childId];
-                    $groupAppearances[$groupId]++;
-                }
+
+        $entries = [];
+        $processedSiblingGroups = [];
+        foreach ($waitlistChildren as $childData) {
+            $siblingGroupId = $childData['sibling_group_id'];
+            if (!$siblingGroupId) {
+                $entries[] = [
+                    'child' => $childData['child'],
+                    'sibling_group_id' => null,
+                    'sibling_group_size' => 1,
+                    'sibling_group_position' => 0,
+                    'sibling_group_members' => [],
+                ];
+                continue;
+            }
+
+            if (isset($processedSiblingGroups[$siblingGroupId])) {
+                continue;
+            }
+            $processedSiblingGroups[$siblingGroupId] = true;
+
+            $groupMembers = $childrenBySiblingGroup[$siblingGroupId];
+            $memberNames = [];
+            foreach ($groupMembers as $member) {
+                $memberNames[] = $member['child']->name;
+            }
+
+            $groupSize = count($groupMembers);
+            foreach ($groupMembers as $index => $member) {
+                $entries[] = [
+                    'child' => $member['child'],
+                    'sibling_group_id' => $siblingGroupId,
+                    'sibling_group_size' => $groupSize,
+                    'sibling_group_position' => $index + 1,
+                    'sibling_group_members' => $memberNames,
+                ];
             }
         }
-        
-        // Find groups with unbalanced appearances
-        if (count($groupAppearances) < 2) {
-            return $days; // Need at least 2 groups to balance
-        }
-        
-        $maxGroupId = array_keys($groupAppearances, max($groupAppearances))[0];
-        $minGroupId = array_keys($groupAppearances, min($groupAppearances))[0];
-        $maxCount = $groupAppearances[$maxGroupId];
-        $minCount = $groupAppearances[$minGroupId];
-        
-        // If difference > 1, try to swap first child of each group
-        if ($maxCount - $minCount > 1) {
-            $maxGroupFirstChild = $consecutiveSiblings[$maxGroupId][0]; // First child of max group
-            $minGroupFirstChild = $consecutiveSiblings[$minGroupId][0]; // First child of min group
-            
-            // Find a day where maxGroup's first child is firstOnWaitlist and minGroup's first child is NOT in day
-            foreach ($days as $dayIdx => $day) {
-                if (!$day['firstOnWaitlistChild']) continue;
-                
-                $currentChildId = $day['firstOnWaitlistChild']['child']->id;
-                
-                // Check if current child is from max group
-                if (!isset($childToGroup[$currentChildId]) || $childToGroup[$currentChildId] != $maxGroupId) {
-                    continue;
-                }
-                
-                // Check if minGroup's first child is in this day
-                $minGroupFirstChildInDay = false;
-                foreach ($day['children'] as $dc) {
-                    if ($dc['child']->id == $minGroupFirstChild) {
-                        $minGroupFirstChildInDay = true;
-                        break;
-                    }
-                }
-                
-                if (!$minGroupFirstChildInDay) {
-                    // Swap! Replace current child with minGroup's first child
-                    $oldName = $day['firstOnWaitlistChild']['child']->name;
-                    foreach ($waitlistChildren as $wc) {
-                        if ($wc['child']->id == $minGroupFirstChild) {
-                            $days[$dayIdx]['firstOnWaitlistChild'] = $wc;
-                            $days[$dayIdx]['swappedSibling'] = [
-                                'from' => $oldName,
-                                'to' => $wc['child']->name,
-                                'reason' => 'balance_groups'
-                            ];
-                            if (self::DEBUG_WAITLIST) {
-                                error_log("Balanced sibling GROUPS: Replaced {$oldName} (group {$maxGroupId}) with {$wc['child']->name} (group {$minGroupId}) on day " . ($dayIdx + 1));
-                            }
-                            break 2; // Exit both loops, one swap is enough
-                        }
-                    }
-                }
-            }
-        }
-        
-        return $days;
+
+        return $entries;
     }
+
+    /**
+     * Find waitlist child data by child ID
+     *
+     * @param array $waitlistChildren Flat list of waitlist children
+     * @param int $childId Child ID
+     * @return array|null Waitlist child data
+     */
+    private function findWaitlistChildById(array $waitlistChildren, int $childId): ?array
+    {
+        foreach ($waitlistChildren as $childData) {
+            if ((int)$childData['child']->id === $childId) {
+                return $childData;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Check whether a child is already assigned to a day
+     *
+     * @param int $childId Child ID
+     * @param array $dayChildren Children assigned to the day
+     * @return bool True when the child is assigned to the day
+     */
+    private function isChildInDay(int $childId, array $dayChildren): bool
+    {
+        foreach ($dayChildren as $dayChild) {
+            if ((int)$dayChild['child']->id === $childId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 }

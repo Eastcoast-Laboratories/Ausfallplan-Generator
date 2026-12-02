@@ -1,5 +1,13 @@
 # Change Log
 
+## Dec 2, 2026 10:03 - Sibling Waitlist Rotation
+
+- Corrected first-on-waitlist rotation for sibling groups: the first sibling in waitlist order represents the whole group once per group member, while other siblings never receive their own first-on-waitlist slot.
+- Replaced the start-index search and post-processing swap logic with a deterministic rotation that starts at the top of the waitlist and gives children skipped because they were already assigned to a day priority on following days.
+- Rendered the report waitlist with sibling groups as a highlighted visual block: each sibling appears once with its own counting weight, while only the first sibling occupies the group's rotation slots.
+- Applied the same grouped waitlist display to the grid, CSV, and Excel report outputs.
+- Added service and controller integration coverage for the reported Nahla/Ziya distribution case and the grouped report sidebar rendering.
+
 ## Dec 2, 2026 06:52 - Compact First-Waitlist Mode
 
 - Changed the `show_only_first_waitlist_child` database default so newly created schedules use the compact report mode unless the option is disabled later.

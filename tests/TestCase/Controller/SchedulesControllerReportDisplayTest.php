@@ -24,6 +24,7 @@ class SchedulesControllerReportDisplayTest extends TestCase
         'app.OrganizationUsers',
         'app.Schedules',
         'app.Children',
+        'app.SiblingGroups',
     ];
 
     /**
@@ -152,6 +153,73 @@ class SchedulesControllerReportDisplayTest extends TestCase
         for ($i = 1; $i <= 12; $i++) {
             $this->assertStringContainsString('Display Child ' . $i, $waitlistHtml);
         }
+    }
+
+    /**
+     * Test that the report waitlist shows sibling groups as repeated first-child entries.
+     *
+     * @return void
+     */
+    public function testReportWaitlistDisplaysSiblingGroupRotationEntries(): void
+    {
+        $user = $this->createAndLoginUser('report-display-siblings@test.com');
+        $schedule = $this->createSchedule($user->id, true);
+
+        $siblingGroups = $this->getTableLocator()->get('SiblingGroups');
+        $siblingGroup = $siblingGroups->newEntity([
+            'organization_id' => 1,
+            'label' => 'Nahla and Ziya',
+        ]);
+        if (!$siblingGroups->save($siblingGroup)) {
+            $this->fail('Could not save sibling group: ' . print_r($siblingGroup->getErrors(), true));
+        }
+
+        $childrenData = [
+            ['name' => 'Single Before', 'waitlist_order' => 1, 'organization_order' => 1, 'sibling_group_id' => null],
+            ['name' => 'Nahla', 'waitlist_order' => 2, 'organization_order' => 2, 'sibling_group_id' => $siblingGroup->id],
+            ['name' => 'Single Middle', 'waitlist_order' => 3, 'organization_order' => 3, 'sibling_group_id' => null],
+            ['name' => 'Ziya', 'waitlist_order' => 4, 'organization_order' => 4, 'sibling_group_id' => $siblingGroup->id],
+            ['name' => 'Single After', 'waitlist_order' => 5, 'organization_order' => 5, 'sibling_group_id' => null],
+        ];
+
+        $children = $this->getTableLocator()->get('Children');
+        foreach ($childrenData as $childData) {
+            $child = $children->newEntity($childData + [
+                'organization_id' => 1,
+                'schedule_id' => $schedule->id,
+                'is_integrative' => false,
+                'is_active' => true,
+            ]);
+            if (!$children->save($child)) {
+                $this->fail('Could not save child: ' . print_r($child->getErrors(), true));
+            }
+        }
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/generate-report/' . $schedule->id);
+
+        $this->assertResponseOk();
+        $body = (string)$this->_response->getBody();
+
+        $waitlistStart = strpos($body, '<div class="waitlist-box">');
+        $waitlistEnd = strpos($body, 'total-counting-children', $waitlistStart);
+        $this->assertNotFalse($waitlistStart);
+        $this->assertNotFalse($waitlistEnd);
+        $waitlistHtml = substr($body, $waitlistStart, $waitlistEnd - $waitlistStart);
+
+        preg_match_all('/<span class="child-name"[^>]*>([^<]+)<\/span>/', $waitlistHtml, $matches);
+        $this->assertSame([
+            'Single Before',
+            'Nahla',
+            'Ziya',
+            'Single Middle',
+            'Single After',
+        ], $matches[1]);
+        $this->assertStringNotContainsString('Sibling Group:', $waitlistHtml);
+        $this->assertStringContainsString('grid-column: 1 / -1; background: #fff9c4', $waitlistHtml);
+
+        $this->get('/schedules/export-csv/' . $schedule->id);
+        $this->assertResponseOk();
     }
 
     /**

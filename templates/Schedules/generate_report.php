@@ -363,14 +363,16 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                     <div class="waitlist-header not-on-print checksums" style="text-align: center;">D</div>
                     <div class="waitlist-header not-on-print checksums" style="text-align: center;">⬇️</div>
                     
-                    <?php if (!empty($waitlist)): ?>
-                        <?php foreach ($waitlist as $child): 
-                            if (!$child) continue;
-                            
+                    <?php if (!empty($waitlistDisplay)): ?>
+                        <?php
+                        $renderWaitlistEntry = function(array $entry) use ($childStats): string {
+                            $child = $entry['child'];
                             $count = $child->is_integrative ? 2 : 1;
                             $childId = $child->id;
                             $stats = isset($childStats[$childId]) ? $childStats[$childId] : ['daysCount' => 0, 'firstOnWaitlistCount' => 0];
-                        ?>
+
+                            ob_start();
+                            ?>
                             <div style="padding: 2px 0;">
                                 <span class="child-name"
                                     data-encrypted="<?= h($child->name_encrypted ?? '') ?>"
@@ -380,6 +382,34 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                             <div style="background: #e3f2fd; padding: 2px 6px; border-radius: 3px; font-weight: bold; text-align: center;"><?= h($count) ?></div>
                             <div class="not-on-print checksums" style="text-align: center;"><?= h($stats['daysCount']) ?></div>
                             <div class="not-on-print checksums" style="text-align: center;"><?= h($stats['firstOnWaitlistCount']) ?></div>
+                            <?php
+                            return ob_get_clean();
+                        };
+
+                        $waitlistDisplayUnits = [];
+                        foreach ($waitlistDisplay as $entry) {
+                            if (!$entry['sibling_group_id']) {
+                                $waitlistDisplayUnits[] = ['type' => 'single', 'entry' => $entry];
+                            } elseif ($entry['sibling_group_position'] === 1) {
+                                $waitlistDisplayUnits[] = ['type' => 'group', 'entries' => [$entry]];
+                            } else {
+                                $lastUnitIndex = count($waitlistDisplayUnits) - 1;
+                                $waitlistDisplayUnits[$lastUnitIndex]['entries'][] = $entry;
+                            }
+                        }
+                        ?>
+                        <?php foreach ($waitlistDisplayUnits as $unit): ?>
+                            <?php if ($unit['type'] === 'single'): ?>
+                                <?= $renderWaitlistEntry($unit['entry']) ?>
+                            <?php else: ?>
+                                <div style="grid-column: 1 / -1; background: #fff9c4; border-left: 3px solid #ffc107; border-radius: 3px; padding: 3px;">
+                                    <div style="display: grid; grid-template-columns: 1fr auto auto auto; gap: 4px;">
+                                        <?php foreach ($unit['entries'] as $entry): ?>
+                                            <?= $renderWaitlistEntry($entry) ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <div class="checksums" style="grid-column: 1 / -1; text-align: center; padding: 2rem;">

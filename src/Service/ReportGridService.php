@@ -33,6 +33,7 @@ class ReportGridService
     {
         $days = $reportData['days'];
         $waitlist = $reportData['waitlist'];
+        $waitlistDisplay = $reportData['waitlistDisplay'];
         $alwaysAtEnd = $reportData['alwaysAtEnd'];
         $childStats = $reportData['childStats'];
         $schedule = $reportData['schedule'];
@@ -49,7 +50,7 @@ class ReportGridService
         }
         
         // Calculate minimum rows needed
-        $minRowsForWaitlist = count($waitlist) + 2; // waitlist children + header + 1 empty row
+        $minRowsForWaitlist = count($waitlistDisplay) + 2; // waitlist entries + header + 1 empty row
         $minRowsForAlwaysAtEnd = !empty($alwaysAtEnd) ? count($alwaysAtEnd) + 1 : 0; // always at end children + label
         $minRowsForRightColumn = $minRowsForWaitlist + $minRowsForAlwaysAtEnd;
         
@@ -121,9 +122,10 @@ class ReportGridService
             if ($dayRow == 0) {
                 // Header
                 $row[] = $this->createCell(self::CELL_LABEL, 'Nachrückliste', ['style' => 'bold']);
-            } elseif ($dayRow > 0 && $dayRow - 1 < count($waitlist)) {
-                // Waitlist children
-                $waitlistChild = $waitlist[$dayRow - 1];
+            } elseif ($dayRow > 0 && $dayRow - 1 < count($waitlistDisplay)) {
+                // Waitlist entries
+                $waitlistEntry = $waitlistDisplay[$dayRow - 1];
+                $waitlistChild = $waitlistEntry['child'];
                 $row[] = $this->createCell(
                     self::CELL_WAITLIST,
                     $waitlistChild->name,
@@ -131,15 +133,17 @@ class ReportGridService
                         'child' => $waitlistChild, // Pass full child entity for encryption
                         'child_id' => $waitlistChild->id,
                         'order' => $waitlistChild->waitlist_order,
-                        'is_integrative' => $waitlistChild->is_integrative
+                        'is_integrative' => $waitlistChild->is_integrative,
+                        'sibling_group_id' => $waitlistEntry['sibling_group_id'],
+                        'sibling_group_position' => $waitlistEntry['sibling_group_position'],
                     ]
                 );
-            } elseif ($dayRow == count($waitlist) + 1 && !empty($alwaysAtEnd)) {
-                // "Always at end" label (after waitlist children + 1 empty row)
+            } elseif ($dayRow == count($waitlistDisplay) + 1 && !empty($alwaysAtEnd)) {
+                // "Always at end" label (after waitlist entries + 1 empty row)
                 $row[] = $this->createCell(self::CELL_LABEL, __('Always at end'), ['style' => 'bold']);
-            } elseif ($dayRow > count($waitlist) + 1 && !empty($alwaysAtEnd)) {
+            } elseif ($dayRow > count($waitlistDisplay) + 1 && !empty($alwaysAtEnd)) {
                 // "Always at end" children
-                $alwaysAtEndIndex = $dayRow - count($waitlist) - 2;
+                $alwaysAtEndIndex = $dayRow - count($waitlistDisplay) - 2;
                 if ($alwaysAtEndIndex < count($alwaysAtEnd)) {
                     $alwaysAtEndChild = $alwaysAtEnd[$alwaysAtEndIndex];
                     $row[] = $this->createCell(
