@@ -17,6 +17,7 @@ use Cake\ORM\Entity;
  * @property int|null $capacity_per_day
  * @property int|null $days_count
  * @property string|null $animal_names_sequence
+ * @property bool $show_only_first_waitlist_child
  * @property \Cake\I18n\DateTime $created
  * @property \Cake\I18n\DateTime $modified
  *
@@ -39,6 +40,7 @@ class Schedule extends Entity
         'capacity_per_day' => true,
         'days_count' => true,
         'animal_names_sequence' => true,
+        'show_only_first_waitlist_child' => true,
         'created' => true,
         'modified' => true,
         'organization' => true,

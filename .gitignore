@@ -13,6 +13,7 @@
 
 # Dev files with sensitive data
 /dev/*.xlsx
+/dev/prompts_log.md
 
 # Playwright
 /test-results/

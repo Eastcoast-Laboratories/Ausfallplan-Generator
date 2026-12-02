@@ -1,0 +1,231 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Test\TestCase\Controller;
+
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+
+/**
+ * Tests the schedule option that hides assigned children rows in report output.
+ */
+class SchedulesControllerReportDisplayTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    /**
+     * Fixtures
+     *
+     * @var list<string>
+     */
+    protected array $fixtures = [
+        'app.Organizations',
+        'app.Users',
+        'app.OrganizationUsers',
+        'app.Schedules',
+        'app.Children',
+    ];
+
+    /**
+     * setUp method
+     *
+     * @return void
+     */
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        $this->enableCsrfToken();
+        $this->enableSecurityToken();
+    }
+
+    /**
+     * Test that the display option can be enabled and disabled through schedule edit.
+     *
+     * @return void
+     */
+    public function testEditPersistsShowOnlyFirstWaitlistChild(): void
+    {
+        $user = $this->createAndLoginUser('report-display-edit@test.com');
+        $schedule = $this->createSchedule($user->id, false);
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/edit/' . $schedule->id);
+        $this->assertResponseOk();
+        $this->assertResponseContains('name="show_only_first_waitlist_child"');
+
+        $this->post('/schedules/edit/' . $schedule->id, [
+            'title' => 'Report Display Test Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 3,
+            'capacity_per_day' => 4,
+            'state' => 'draft',
+            'show_only_first_waitlist_child' => '1',
+        ]);
+
+        $this->assertRedirect(['controller' => 'Schedules', 'action' => 'view', $schedule->id]);
+
+        $schedules = $this->getTableLocator()->get('Schedules');
+        $updated = $schedules->get($schedule->id);
+        $this->assertTrue((bool)$updated->show_only_first_waitlist_child);
+
+        $this->post('/schedules/edit/' . $schedule->id, [
+            'title' => 'Report Display Test Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 3,
+            'capacity_per_day' => 4,
+            'state' => 'draft',
+            'show_only_first_waitlist_child' => '0',
+        ]);
+
+        $this->assertRedirect(['controller' => 'Schedules', 'action' => 'view', $schedule->id]);
+
+        $updated = $schedules->get($schedule->id);
+        $this->assertFalse((bool)$updated->show_only_first_waitlist_child);
+    }
+
+    /**
+     * Test that assigned children rows are hidden while first-on-waitlist rows remain visible.
+     *
+     * @return void
+     */
+    public function testReportHidesAssignedChildrenRowsWhenOptionIsEnabled(): void
+    {
+        $user = $this->createAndLoginUser('report-display-hidden@test.com');
+        $schedule = $this->createSchedule($user->id, true);
+        $this->createWaitlistChildren($schedule->id, 12);
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/generate-report/' . $schedule->id);
+
+        $this->assertResponseOk();
+        $body = (string)$this->_response->getBody();
+
+        $this->assertSame(0, substr_count($body, 'class="child-item"'));
+        $this->assertGreaterThan(0, substr_count($body, 'class="firstOnWaitlist-child"'));
+
+        $waitlistStart = strpos($body, '<div class="waitlist-box">');
+        $waitlistEnd = strpos($body, 'total-counting-children', $waitlistStart);
+        $this->assertNotFalse($waitlistStart);
+        $this->assertNotFalse($waitlistEnd);
+        $waitlistHtml = substr($body, $waitlistStart, $waitlistEnd - $waitlistStart);
+
+        for ($i = 1; $i <= 12; $i++) {
+            $this->assertStringContainsString('Display Child ' . $i, $waitlistHtml);
+        }
+    }
+
+    /**
+     * Test that the default report output still shows assigned children rows.
+     *
+     * @return void
+     */
+    public function testReportShowsAssignedChildrenRowsWhenOptionIsDisabled(): void
+    {
+        $user = $this->createAndLoginUser('report-display-visible@test.com');
+        $schedule = $this->createSchedule($user->id, false);
+        $this->createWaitlistChildren($schedule->id, 12);
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/generate-report/' . $schedule->id);
+
+        $this->assertResponseOk();
+        $body = (string)$this->_response->getBody();
+
+        $this->assertGreaterThan(0, substr_count($body, 'class="child-item"'));
+        $this->assertGreaterThan(0, substr_count($body, 'class="firstOnWaitlist-child"'));
+    }
+
+    /**
+     * Create user with organization membership and log in.
+     *
+     * @param string $email User email
+     * @return object User entity
+     */
+    private function createAndLoginUser(string $email): object
+    {
+        $users = $this->getTableLocator()->get('Users');
+        $user = $users->newEntity([
+            'email' => $email,
+            'password' => '84hbfUb_3dsf',
+            'is_system_admin' => false,
+            'status' => 'active',
+            'email_verified' => 1,
+            'approved_at' => new \DateTime(),
+        ]);
+        $users->save($user);
+
+        $orgUsers = $this->getTableLocator()->get('OrganizationUsers');
+        $orgUsers->save($orgUsers->newEntity([
+            'organization_id' => 1,
+            'user_id' => $user->id,
+            'role' => 'org_admin',
+            'is_primary' => true,
+            'joined_at' => new \DateTime(),
+        ]));
+
+        $this->session(['Auth' => $user]);
+
+        return $user;
+    }
+
+    /**
+     * Create a schedule for report display tests.
+     *
+     * @param int $userId User ID
+     * @param bool $showOnlyFirstWaitlistChild Display option value
+     * @return object Schedule entity
+     */
+    private function createSchedule(int $userId, bool $showOnlyFirstWaitlistChild): object
+    {
+        $schedules = $this->getTableLocator()->get('Schedules');
+        $schedule = $schedules->newEntity([
+            'organization_id' => 1,
+            'user_id' => $userId,
+            'title' => 'Report Display Test Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 3,
+            'capacity_per_day' => 4,
+            'state' => 'draft',
+            'animal_names_sequence' => '',
+            'show_only_first_waitlist_child' => $showOnlyFirstWaitlistChild,
+        ]);
+
+        if (!$schedules->save($schedule)) {
+            $this->fail('Could not save schedule: ' . print_r($schedule->getErrors(), true));
+        }
+
+        return $schedule;
+    }
+
+    /**
+     * Create children assigned to the schedule and waitlist.
+     *
+     * @param int $scheduleId Schedule ID
+     * @param int $count Number of children
+     * @return void
+     */
+    private function createWaitlistChildren(int $scheduleId, int $count): void
+    {
+        $children = $this->getTableLocator()->get('Children');
+
+        for ($i = 1; $i <= $count; $i++) {
+            $child = $children->newEntity([
+                'organization_id' => 1,
+                'schedule_id' => $scheduleId,
+                'name' => 'Display Child ' . $i,
+                'is_integrative' => false,
+                'is_active' => true,
+                'waitlist_order' => $i,
+                'organization_order' => $i,
+            ]);
+
+            if (!$children->save($child)) {
+                $this->fail('Could not save child: ' . print_r($child->getErrors(), true));
+            }
+        }
+    }
+}

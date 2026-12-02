@@ -1,5 +1,21 @@
 # Change Log
 
+## Dec 2, 2026 06:24 - Cache Permission Repair
+
+- Repaired root-owned CakePHP translation/model cache files under `tmp/cache` by restoring `www-data` ownership.
+- Documented that Docker exec commands writing cache files must run as `www-data`; PHPUnit commands use `--do-not-cache-result` because the container-local PHPUnit result cache is root-owned.
+
+## Dec 2, 2026 06:01 - Report Display Option
+
+- Added the schedule option `show_only_first_waitlist_child` to hide assigned children-per-day rows in the plan preview and print/PDF output while keeping first-on-waitlist children and sidebar waitlist counts unchanged.
+- Added a CakePHP migration, entity/table mapping, edit-form checkbox, German translations, schema export update, and focused controller integration tests.
+- Documented the model-cache trap after schema migrations in `AGENTS.md`.
+
+## Dec 2, 2026 05:46 - Agent Rules Migration Started
+
+- Created `AGENTS.md` from the latest Ausfallplan Generator Windsurf session and project memories.
+- Captured migration, testing, Docker permission, deployment, localization, and schedule restructuring rules for future agent sessions.
+
 ## Oct 22, 2025 06:17 - Initial Concept Complete
 
 **Created complete project documentation**

@@ -144,6 +144,7 @@ CREATE TABLE `schedules` (
   `modified` datetime DEFAULT NULL,
   `user_id` int DEFAULT NULL,
   `animal_names_sequence` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `show_only_first_waitlist_child` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `organization_id` (`organization_id`),
   KEY `user_id` (`user_id`),

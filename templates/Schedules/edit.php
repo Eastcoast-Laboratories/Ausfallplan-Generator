@@ -44,6 +44,11 @@ $this->assign('title', __('Edit Schedule'));
                 'min' => 1,
                 'help' => __('Number of days for the schedule (default: number of assigned children)')
             ]);
+            echo $this->Form->control('show_only_first_waitlist_child', [
+                'label' => __('Show only the first waitlist child in the report'),
+                'type' => 'checkbox',
+                'help' => __('Hides the children-per-day rows in the plan preview and PDF/print output. Waitlist counts stay unchanged.')
+            ]);
             echo $this->Form->control('state', [
                 'options' => ['draft' => __('Draft'), 'final' => __('Final')],
             ]);

@@ -106,6 +106,10 @@ class SchedulesTable extends Table
             ->greaterThan('days_count', 0, __('Anzahl Tage muss größer als 0 sein'))
             ->lessThanOrEqual('days_count', 32, __('Anzahl Tage darf maximal 32 sein'));
 
+        $validator
+            ->boolean('show_only_first_waitlist_child')
+            ->notEmptyString('show_only_first_waitlist_child');
+
         return $validator;
     }
 }

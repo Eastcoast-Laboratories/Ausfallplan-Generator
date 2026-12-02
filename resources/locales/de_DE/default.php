@@ -611,4 +611,8 @@ return [
     'Subscription Plan' => 'Abonnementplan',
     'Free' => 'Kostenlos',
     'Manage Subscription' => 'Abonnement verwalten',
+
+    // Schedule display option
+    'Show only the first waitlist child in the report' => 'Nur das erste Nachrücklisten-Kind im Plan anzeigen',
+    'Hides the children-per-day rows in the plan preview and PDF/print output. Waitlist counts stay unchanged.' => 'Blendet die Zeilen mit den Kindern pro Tag in der Planvorschau und im PDF/Druck aus. Die Zählung in der Nachrückliste bleibt unverändert.',
 ];

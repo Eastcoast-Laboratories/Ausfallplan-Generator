@@ -24,7 +24,7 @@ services:
       - db
     networks:
       - ausfallplan-network
-    restart: unless-stopped
+    restart: "no"
 
   db:
     image: mysql:8.0
@@ -40,7 +40,7 @@ services:
       - mysql-data:/var/lib/mysql
     networks:
       - ausfallplan-network
-    restart: unless-stopped
+    restart: "no"
     command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
 
   phpmyadmin:
@@ -58,7 +58,7 @@ services:
       - db
     networks:
       - ausfallplan-network
-    restart: unless-stopped
+    restart: "no"
 
 networks:
   ausfallplan-network:

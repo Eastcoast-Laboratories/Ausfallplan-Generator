@@ -289,15 +289,17 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                 <div class="day-box">
                     <div class="day-title"><?= h($day['title']) ?></div>
                     <ul class="children-list">
-                        <?php foreach ($day['children'] as $childData): ?>
-                            <li class="child-item">
-                                <span class="child-name"
-                                    data-encrypted="<?= h($childData['child']->name_encrypted ?? '') ?>"
-                                    data-iv="<?= h($childData['child']->name_iv ?? '') ?>"
-                                    data-tag="<?= h($childData['child']->name_tag ?? '') ?>"><?= h($childData['child']->name) ?></span>
-                                <span class="child-weight"><?= $childData['is_integrative'] ? '2' : '1' ?></span>
-                            </li>
-                        <?php endforeach; ?>
+                        <?php if (!$schedule->show_only_first_waitlist_child): ?>
+                            <?php foreach ($day['children'] as $childData): ?>
+                                <li class="child-item">
+                                    <span class="child-name"
+                                        data-encrypted="<?= h($childData['child']->name_encrypted ?? '') ?>"
+                                        data-iv="<?= h($childData['child']->name_iv ?? '') ?>"
+                                        data-tag="<?= h($childData['child']->name_tag ?? '') ?>"><?= h($childData['child']->name) ?></span>
+                                    <span class="child-weight"><?= $childData['is_integrative'] ? '2' : '1' ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </ul>
                     <div class="day-footer">
                         <div class="day-sum">
