@@ -47,7 +47,7 @@ $this->assign('title', __('Edit Schedule'));
             echo $this->Form->control('show_only_first_waitlist_child', [
                 'label' => __('Show only the first waitlist child in the report'),
                 'type' => 'checkbox',
-                'help' => __('Hides the children-per-day rows in the plan preview and PDF/print output. Waitlist counts stay unchanged.')
+                'help' => __('Hides the children-per-day rows and day sums in the plan preview and PDF/print output. Day boxes become compact and waitlist counts stay unchanged.')
             ]);
             echo $this->Form->control('state', [
                 'options' => ['draft' => __('Draft'), 'final' => __('Final')],

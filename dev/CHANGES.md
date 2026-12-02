@@ -1,5 +1,12 @@
 # Change Log
 
+## Dec 2, 2026 06:52 - Compact First-Waitlist Mode
+
+- Changed the `show_only_first_waitlist_child` database default so newly created schedules use the compact report mode unless the option is disabled later.
+- In compact mode, day sums are no longer rendered, day boxes shrink to their remaining content, and the first-on-waitlist child uses double-sized report typography.
+- In compact mode, the explanation textbox is rendered below the day grid as a four-column-wide cell instead of extending sideways from the last day row.
+- Documented the migration ownership sequence: migrations run as container root for the schema-dump lock, followed by cache ownership repair and cache clearing as `www-data`.
+
 ## Dec 2, 2026 06:24 - Cache Permission Repair
 
 - Repaired root-owned CakePHP translation/model cache files under `tmp/cache` by restoring `www-data` ownership.

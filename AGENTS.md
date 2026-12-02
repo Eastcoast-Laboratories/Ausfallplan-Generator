@@ -41,6 +41,13 @@ weight = care_multiplier * (is_integrative ? 2 : 1)
 - Use the CakePHP/Phinx Table API (`$table->addColumn(...)->update()` or `->create()`). Do not use raw `$this->execute('ALTER TABLE ...')` in migrations.
 - After every migration, update `dev/database_structure.sql` and keep it in the same commit as the migration.
 - After adding or changing columns, clear the CakePHP model cache before testing or debugging entity persistence: `docker compose -f docker/docker-compose.yml exec -T -u www-data app bin/cake cache clear_all`. A stale cached table schema can silently drop the new field during `patchEntity()`/save even when the database column exists.
+- Run migrations as the container root user because `config/Migrations/schema-dump-*.lock` is host-owned and `www-data` cannot rewrite it. Immediately repair cache ownership afterwards:
+
+```bash
+docker compose -f docker/docker-compose.yml exec -T app bin/cake migrations migrate
+docker compose -f docker/docker-compose.yml exec -T app chown -R www-data:www-data tmp/cache
+docker compose -f docker/docker-compose.yml exec -T -u www-data app bin/cake cache clear_all
+```
 
 Schema export command:
 

@@ -87,6 +87,36 @@ class SchedulesControllerReportDisplayTest extends TestCase
     }
 
     /**
+     * Test that schedules created through the add form use first-waitlist-only mode by default.
+     *
+     * @return void
+     */
+    public function testAddDefaultsToShowOnlyFirstWaitlistChild(): void
+    {
+        $this->createAndLoginUser('report-display-default@test.com');
+
+        $this->post('/schedules/add', [
+            'title' => 'Default Display Mode Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 3,
+            'capacity_per_day' => 4,
+            'state' => 'draft',
+            'organization_id' => 1,
+        ]);
+
+        $this->assertRedirect();
+
+        $schedules = $this->getTableLocator()->get('Schedules');
+        $schedule = $schedules->find()
+            ->where(['title' => 'Default Display Mode Schedule'])
+            ->first();
+
+        $this->assertNotNull($schedule);
+        $this->assertTrue((bool)$schedule->show_only_first_waitlist_child);
+    }
+
+    /**
      * Test that assigned children rows are hidden while first-on-waitlist rows remain visible.
      *
      * @return void
@@ -104,7 +134,14 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $body = (string)$this->_response->getBody();
 
         $this->assertSame(0, substr_count($body, 'class="child-item"'));
+        $this->assertSame(0, substr_count($body, 'class="day-sum"'));
         $this->assertGreaterThan(0, substr_count($body, 'class="firstOnWaitlist-child"'));
+        $this->assertStringContainsString('day-box first-waitlist-only', $body);
+        $this->assertMatchesRegularExpression('/\.day-box\s*\{[^}]*min-height:\s*0;/', $body);
+        $this->assertMatchesRegularExpression('/\.day-box\.first-waitlist-only \.firstOnWaitlist-child\s*\{[^}]*font-size:\s*20px;/', $body);
+        $this->assertMatchesRegularExpression('/@media print[\s\S]*\.day-box\.first-waitlist-only \.firstOnWaitlist-child\s*\{[^}]*font-size:\s*18px;/', $body);
+        $this->assertStringContainsString('class="explanation" style="grid-column: span 4;"', $body);
+        $this->assertStringNotContainsString('class="explanation explanation-wide"', $body);
 
         $waitlistStart = strpos($body, '<div class="waitlist-box">');
         $waitlistEnd = strpos($body, 'total-counting-children', $waitlistStart);
@@ -135,7 +172,11 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $body = (string)$this->_response->getBody();
 
         $this->assertGreaterThan(0, substr_count($body, 'class="child-item"'));
+        $this->assertGreaterThan(0, substr_count($body, 'class="day-sum"'));
         $this->assertGreaterThan(0, substr_count($body, 'class="firstOnWaitlist-child"'));
+        $this->assertStringNotContainsString('day-box first-waitlist-only', $body);
+        $this->assertMatchesRegularExpression('/\.day-box\s*\{[^}]*min-height:\s*180px;/', $body);
+        $this->assertStringContainsString('class="explanation explanation-wide" style="grid-column: span 1;"', $body);
     }
 
     /**

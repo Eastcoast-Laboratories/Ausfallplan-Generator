@@ -10,7 +10,8 @@
  */
 // Variables are passed directly from controller
 
-$dayMinHeight = "180px";
+$dayMinHeight = $schedule->show_only_first_waitlist_child ? "0" : "180px";
+$sidebarMinHeight = "180px";
 
 $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
 ?>
@@ -67,6 +68,14 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             min-height: <?= $dayMinHeight ?>;
             display: flex;
             flex-direction: column;
+        }
+
+        .day-box.first-waitlist-only {
+            align-self: start;
+        }
+
+        .day-box.first-waitlist-only .firstOnWaitlist-child {
+            font-size: 20px;
         }
 
         .day-title {
@@ -132,7 +141,7 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
         .waitlist-box, .always-end-box {
             border: 2px solid #000;
             padding: 12px;
-            min-height: <?= $dayMinHeight ?>;
+            min-height: <?= $sidebarMinHeight ?>;
         }
 
         .box-title {
@@ -242,6 +251,9 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             .firstOnWaitlist-child {
                 font-size: 9px; /* was 10px */
             }
+            .day-box.first-waitlist-only .firstOnWaitlist-child {
+                font-size: 18px;
+            }
             .day-sum {
                 font-size: 6px; /* was 7px */
             }
@@ -281,15 +293,20 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             // Calculate how many columns the explanation should span
             $totalDays = count($days);
             $daysInLastRow = $totalDays % 4; // 0 means full row (4 days)
-            $explanationColumns = $daysInLastRow === 0 ? 4 : (4 - $daysInLastRow);
-            // Flag if explanation is narrow (will extend beyond grid via CSS)
-            $isNarrowExplanation = $explanationColumns <= 2;
+            if ($schedule->show_only_first_waitlist_child) {
+                $explanationColumns = 4;
+                $isNarrowExplanation = false;
+            } else {
+                $explanationColumns = $daysInLastRow === 0 ? 4 : (4 - $daysInLastRow);
+                // Flag if explanation is narrow (will extend beyond grid via CSS)
+                $isNarrowExplanation = $explanationColumns <= 2;
+            }
             ?>
             <?php foreach ($days as $day): ?>
-                <div class="day-box">
+                <div class="day-box<?= $schedule->show_only_first_waitlist_child ? ' first-waitlist-only' : '' ?>">
                     <div class="day-title"><?= h($day['title']) ?></div>
-                    <ul class="children-list">
-                        <?php if (!$schedule->show_only_first_waitlist_child): ?>
+                    <?php if (!$schedule->show_only_first_waitlist_child): ?>
+                        <ul class="children-list">
                             <?php foreach ($day['children'] as $childData): ?>
                                 <li class="child-item">
                                     <span class="child-name"
@@ -299,12 +316,14 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                                     <span class="child-weight"><?= $childData['is_integrative'] ? '2' : '1' ?></span>
                                 </li>
                             <?php endforeach; ?>
-                        <?php endif; ?>
-                    </ul>
+                        </ul>
+                    <?php endif; ?>
                     <div class="day-footer">
-                        <div class="day-sum">
-                            <?= h($day['countingChildrenSum']) ?>
-                        </div>
+                        <?php if (!$schedule->show_only_first_waitlist_child): ?>
+                            <div class="day-sum">
+                                <?= h($day['countingChildrenSum']) ?>
+                            </div>
+                        <?php endif; ?>
                         <?php if ($day['firstOnWaitlistChild']): ?>
                             <div class="firstOnWaitlist-child">
                                 <span class="flag-icon">⬇️</span>
