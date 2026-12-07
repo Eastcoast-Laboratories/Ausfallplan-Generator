@@ -318,8 +318,8 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                 $isNarrowExplanation = false;
             } else {
                 $explanationColumns = $daysInLastRow === 0 ? 4 : (4 - $daysInLastRow);
-                // Flag if explanation is narrow (will extend beyond grid via CSS)
-                $isNarrowExplanation = $explanationColumns <= 2;
+                // Only a single-column explanation extends beyond the grid, wider boxes stay inside their grid columns
+                $isNarrowExplanation = $explanationColumns === 1;
             }
             ?>
             <?php foreach ($days as $day): ?>

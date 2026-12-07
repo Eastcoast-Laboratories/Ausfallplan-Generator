@@ -1,5 +1,9 @@
 # Change Log
 
+## Dec 7, 2026 10:15 - Explanation Width in Full Mode
+
+- The explanation box in the full children-per-day report now extends beyond the grid only when it spans a single column. Two- and three-column boxes stay inside their grid columns instead of overlapping the sidebar.
+
 ## Dec 7, 2026 10:10 - Explanation Paragraph Margin
 
 - The explanation paragraph in the report now uses a 0.5rem bottom margin instead of the 2.5rem milligram framework default.

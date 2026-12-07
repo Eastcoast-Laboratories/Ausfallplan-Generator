@@ -321,6 +321,32 @@ class SchedulesControllerReportDisplayTest extends TestCase
     }
 
     /**
+     * Test that a two-column explanation in full mode stays inside the grid.
+     *
+     * @return void
+     */
+    public function testFullModeTwoColumnExplanationDoesNotExtendBeyondGrid(): void
+    {
+        $user = $this->createAndLoginUser('report-explanation-width@test.com');
+        $schedule = $this->createSchedule($user->id, false);
+        $this->createWaitlistChildren($schedule->id, 5);
+
+        $schedules = $this->getTableLocator()->get('Schedules');
+        $schedule->days_count = 10;
+        if (!$schedules->save($schedule)) {
+            $this->fail('Could not update schedule days_count');
+        }
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/generate-report/' . $schedule->id);
+
+        $this->assertResponseOk();
+        $body = (string)$this->_response->getBody();
+        $this->assertStringContainsString('class="explanation" style="grid-column: span 2;"', $body);
+        $this->assertStringNotContainsString('class="explanation explanation-wide"', $body);
+    }
+
+    /**
      * Create user with organization membership and log in.
      *
      * @param string $email User email
