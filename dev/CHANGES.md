@@ -1,5 +1,30 @@
 # Change Log
 
+## Dec 7, 2026 10:10 - Explanation Paragraph Margin
+
+- The explanation paragraph in the report now uses a 0.5rem bottom margin instead of the 2.5rem milligram framework default.
+
+## Dec 7, 2026 10:05 - Larger Sidebar Child Names
+
+- Child names in the waitlist and always-at-end sidebar boxes now render at 14px.
+
+## Dec 7, 2026 09:59 - Pair Children Note in Explanation
+
+- The report explanation box now shows a pair-children note with the same orange left bar and yellow background as sibling group blocks in the waitlist. The note appears only when the waitlist contains sibling groups.
+
+## Dec 7, 2026 09:56 - Waitlist Table Fixes
+
+- The always-at-end table now uses the same Z column header as the waitlist above it.
+- Sibling group blocks no longer add extra right padding, so grouped entries align with the rest of the waitlist; only the orange left bar remains as the visual group marker.
+
+## Dec 7, 2026 09:52 - Capacity in Explanation Text
+
+- The report explanation text now names the configured capacity: "The maximum number of counting children of X" uses the schedule's capacity_per_day value in both the English base string and the German translation.
+
+## Dec 7, 2026 09:45 - Portrait Print for Compact Report Mode
+
+- In compact first-waitlist mode, print/PDF output now uses portrait orientation with only 2 day columns instead of 4, and the explanation box spans both columns. Screen preview and the full children-per-day mode are unchanged.
+
 ## Dec 7, 2026 09:36 - Schedule Custom Text and Idempotent run.sh
 
 - Added the nullable `custom_text` column to schedules with migration, schema export, entity mapping, validation, and a textarea in the schedule edit form. The text is rendered below the waitlist in the report, in preview and print output.

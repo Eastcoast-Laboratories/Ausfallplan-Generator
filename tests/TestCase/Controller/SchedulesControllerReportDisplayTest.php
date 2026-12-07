@@ -143,6 +143,10 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $this->assertMatchesRegularExpression('/@media print[\s\S]*\.day-box\.first-waitlist-only \.firstOnWaitlist-child\s*\{[^}]*font-size:\s*18px;/', $body);
         $this->assertStringContainsString('class="explanation" style="grid-column: span 4;"', $body);
         $this->assertStringNotContainsString('class="explanation explanation-wide"', $body);
+        $this->assertMatchesRegularExpression('/@media print[\s\S]*@page\s*\{\s*size:\s*portrait;/', $body);
+        $this->assertMatchesRegularExpression('/@media print[\s\S]*\.days-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2, 1fr\);/', $body);
+        $this->assertMatchesRegularExpression('/@media print[\s\S]*\.explanation\s*\{[^}]*grid-column:\s*span 2 !important;/', $body);
+        $this->assertStringContainsString('The maximum number of counting children of 4 must not be exceeded', $body);
 
         $waitlistStart = strpos($body, '<div class="waitlist-box">');
         $waitlistEnd = strpos($body, 'total-counting-children', $waitlistStart);
@@ -217,6 +221,11 @@ class SchedulesControllerReportDisplayTest extends TestCase
         ], $matches[1]);
         $this->assertStringNotContainsString('Sibling Group:', $waitlistHtml);
         $this->assertStringContainsString('grid-column: 1 / -1; background: #fff9c4', $waitlistHtml);
+        $this->assertStringContainsString('border-left: 3px solid #ffc107; border-radius: 3px; padding: 3px 0 3px 4px;', $waitlistHtml);
+        $this->assertStringNotContainsString('>i</div>', $body);
+        $this->assertStringContainsString('If one of the pair children would be the last in line on a day, the parents must agree which of the two will come.', $body);
+        $this->assertMatchesRegularExpression('/\.waitlist-box \.child-name,\s*\.always-end-box \.child-name\s*\{\s*font-size:\s*14px;/', $body);
+        $this->assertMatchesRegularExpression('/\.explanation p\s*\{\s*margin-bottom:\s*0\.5rem;/', $body);
 
         $this->get('/schedules/export-csv/' . $schedule->id);
         $this->assertResponseOk();
@@ -245,6 +254,8 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $this->assertStringNotContainsString('day-box first-waitlist-only', $body);
         $this->assertMatchesRegularExpression('/\.day-box\s*\{[^}]*min-height:\s*180px;/', $body);
         $this->assertStringContainsString('class="explanation explanation-wide" style="grid-column: span 1;"', $body);
+        $this->assertStringNotContainsString('size: portrait', $body);
+        $this->assertStringNotContainsString('repeat(2, 1fr)', $body);
     }
 
     /**
@@ -304,7 +315,9 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $this->get('/schedules/generate-report/' . $schedule->id);
 
         $this->assertResponseOk();
-        $this->assertStringNotContainsString('<div class="custom-text"', (string)$this->_response->getBody());
+        $body = (string)$this->_response->getBody();
+        $this->assertStringNotContainsString('<div class="custom-text"', $body);
+        $this->assertStringNotContainsString('If one of the pair children', $body);
     }
 
     /**

@@ -188,12 +188,21 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             min-width: 150%;
         }
 
+        .explanation p {
+            margin-bottom: 0.5rem;
+        }
+
         .flag-icon {
             font-size: 14px;
         }
 
         .waitlist-header {
            font-weight: bold; padding-bottom: 4px; border-bottom: 1px solid #ccc;
+        }
+
+        .waitlist-box .child-name,
+        .always-end-box .child-name {
+            font-size: 14px;
         }
 
         .checksums {
@@ -263,6 +272,17 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             .total-counting-children {
                 font-size: 7px; /* was 8px */
             }
+            <?php if ($schedule->show_only_first_waitlist_child): ?>
+            @page {
+                size: portrait;
+            }
+            .days-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .explanation {
+                grid-column: span 2 !important;
+            }
+            <?php endif; ?>
         }
     </style>
 </head>
@@ -348,7 +368,21 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             <!-- Explanation box - fills remaining columns in last row -->
             <div class="explanation<?= $isNarrowExplanation ? ' explanation-wide' : '' ?>" style="grid-column: span <?= $explanationColumns ?>;">
                 <p>
-                    <?= __('If places become available due to illness, appointments, etc., parents can fill them via a chatgroup. Work through the waitlist from top to bottom, starting with the child at the bottom of the current day. When you reach the end, start again at the top. Important: The maximum number of counting children must not be exceeded – integrative children count double. If only one spot becomes available but the next child on the list requires two spots, the child after that moves up temporarily. If additional spots become available later, the order will be adjusted accordingly.') ?>
+                    <?= __('If places become available due to illness, appointments, etc., parents can fill them via a chatgroup. Work through the waitlist from top to bottom, starting with the child at the bottom of the current day. When you reach the end, start again at the top. Important: The maximum number of counting children of {0} must not be exceeded – integrative children count double. If only one spot becomes available but the next child on the list requires two spots, the child after that moves up temporarily. If additional spots become available later, the order will be adjusted accordingly.', $schedule->capacity_per_day ?? 9) ?>
+                    <?php
+                    $hasSiblingGroups = false;
+                    foreach ($waitlistDisplay ?? [] as $waitlistEntry) {
+                        if (!empty($waitlistEntry['sibling_group_id'])) {
+                            $hasSiblingGroups = true;
+                            break;
+                        }
+                    }
+                    ?>
+                    <?php if ($hasSiblingGroups): ?>
+                        <div style="background: #fff9c4; border-left: 3px solid #ffc107; border-radius: 3px; padding: 3px 0 3px 4px; margin: 6px 0;">
+                            <?= __('If one of the pair children would be the last in line on a day, the parents must agree which of the two will come.') ?>
+                        </div>
+                    <?php endif; ?>
                     <br><br><?= __('Created with') ?> <span style="text-decoration: underline;">www.fairnestplan.z11.de</span>
                 </p>
             </div>
@@ -402,7 +436,7 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                             <?php if ($unit['type'] === 'single'): ?>
                                 <?= $renderWaitlistEntry($unit['entry']) ?>
                             <?php else: ?>
-                                <div style="grid-column: 1 / -1; background: #fff9c4; border-left: 3px solid #ffc107; border-radius: 3px; padding: 3px;">
+                                <div style="grid-column: 1 / -1; background: #fff9c4; border-left: 3px solid #ffc107; border-radius: 3px; padding: 3px 0 3px 4px;">
                                     <div style="display: grid; grid-template-columns: 1fr auto auto auto; gap: 4px;">
                                         <?php foreach ($unit['entries'] as $entry): ?>
                                             <?= $renderWaitlistEntry($entry) ?>
@@ -426,7 +460,7 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                 <div class="box-title"><?= __('Always at end') ?></div>
                 <div style="display: grid; grid-template-columns: 1fr auto auto auto; gap: 4px; font-size: 10px;">
                     <div class="waitlist-header">Name</div>
-                    <div class="waitlist-header" style="text-align: center;">i</div>
+                    <div class="waitlist-header" style="text-align: center;">Z</div>
 
                     <div class="waitlist-header not-on-print checksums" style="text-align: center;">D</div>
                     <div class="waitlist-header not-on-print checksums" style="text-align: center;">⬇️</div>
