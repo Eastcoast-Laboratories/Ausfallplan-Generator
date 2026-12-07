@@ -110,6 +110,11 @@ class SchedulesTable extends Table
             ->boolean('show_only_first_waitlist_child')
             ->notEmptyString('show_only_first_waitlist_child');
 
+        $validator
+            ->scalar('custom_text')
+            ->maxLength('custom_text', 2000)
+            ->allowEmptyString('custom_text');
+
         return $validator;
     }
 }

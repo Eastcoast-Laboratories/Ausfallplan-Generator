@@ -1,4 +1,6 @@
 #!/bin/bash
+# Starts the local FairNestPlan Docker dev stack (app, db, phpmyadmin).
+# Idempotent: safe to run repeatedly, existing project containers are reused.
 
 echo "🐳 Starting FairNestPlan Docker Container..."
 echo ""
@@ -9,7 +11,7 @@ cd "$(dirname "$0")" || exit 1
 # Check if Docker is running
 if ! docker info > /dev/null 2>&1; then
     echo "❌ Error: Docker is not running. starting Docker ..."
-    sudo service docker start
+    pkexec systemctl start docker
 fi
 
 DOCKER_COMPOSE="docker compose"
@@ -33,6 +35,12 @@ check_port() {
             local cid cname
             cid=$(echo "$line" | awk '{print $1}')
             cname=$(echo "$line" | awk '{print $2}')
+            case "$cname" in
+                ausfallplan-*)
+                    echo "✓ Port ${port} is used by this project's own container ${cname}, continuing."
+                    continue
+                    ;;
+            esac
             echo "⚠️  Port ${port} is used by Docker container: ${cname} (${cid})"
             echo "   [1] Stop the container"
             echo "   [2] Keep it running and exit"
@@ -133,15 +141,11 @@ if [ ! -f config/app_local.php ]; then
     sed -i "s/'salt' => env('SECURITY_SALT', '__SALT__'),/'salt' => env('SECURITY_SALT', '$RANDOM_SALT'),/" config/app_local.php
 fi
 
-# Stop any existing project containers before starting fresh
+# Start containers (idempotent: existing containers are reused,
+# compose recreates them only when the configuration changed)
 echo ""
-echo "🧹 Stopping existing project containers..."
-$DOCKER_COMPOSE -f docker/docker-compose.yml down 2>/dev/null || true
-
-# Build (if needed) and start containers
-echo ""
-echo "🚀 Building (if needed) and starting containers..."
-$DOCKER_COMPOSE -f docker/docker-compose.yml up -d --build
+echo "🚀 Starting containers..."
+$DOCKER_COMPOSE -f docker/docker-compose.yml up -d
 
 # Wait for MySQL to be ready
 echo ""

@@ -615,4 +615,6 @@ return [
     // Schedule display option
     'Show only the first waitlist child in the report' => 'Nur das erste Nachrücklisten-Kind im Plan anzeigen',
     'Hides the children-per-day rows and day sums in the plan preview and PDF/print output. Day boxes become compact and waitlist counts stay unchanged.' => 'Blendet die Zeilen mit den Kindern pro Tag und die Tagessummen in der Planvorschau und im PDF/Druck aus. Die Tagesfelder werden kompakt und die Zählung in der Nachrückliste bleibt unverändert.',
+    "Extra, e.g. 'Levin always comes Tue Thu Fri'" => "Extra, z.b. 'Levin kommt Di., Do. und Fr. immer",
+    'This text is shown below the waitlist in the report.' => 'Dieser Text wird unter der Nachrückliste im Plan angezeigt.',
 ];

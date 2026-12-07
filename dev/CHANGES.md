@@ -1,5 +1,11 @@
 # Change Log
 
+## Dec 7, 2026 09:36 - Schedule Custom Text and Idempotent run.sh
+
+- Added the nullable `custom_text` column to schedules with migration, schema export, entity mapping, validation, and a textarea in the schedule edit form. The text is rendered below the waitlist in the report, in preview and print output.
+- Made `run.sh` idempotent: ports published by the project's own containers no longer trigger the interactive conflict prompt, the stop-everything step was removed so existing containers are reused, and the Docker daemon start now uses `pkexec` instead of `sudo`.
+- Added integration coverage for custom text persistence, report rendering below the waitlist, and absence of the element when the field is empty.
+
 ## Dec 2, 2026 10:03 - Sibling Waitlist Rotation
 
 - Corrected first-on-waitlist rotation for sibling groups: the first sibling in waitlist order represents the whole group once per group member, while other siblings never receive their own first-on-waitlist slot.

@@ -248,6 +248,66 @@ class SchedulesControllerReportDisplayTest extends TestCase
     }
 
     /**
+     * Test that the custom text is persisted through edit and shown below the waitlist.
+     *
+     * @return void
+     */
+    public function testCustomTextIsPersistedAndShownBelowWaitlist(): void
+    {
+        $user = $this->createAndLoginUser('report-custom-text@test.com');
+        $schedule = $this->createSchedule($user->id, true);
+        $this->createWaitlistChildren($schedule->id, 5);
+
+        $this->session(['Config.language' => 'en']);
+        $this->post('/schedules/edit/' . $schedule->id, [
+            'title' => 'Report Display Test Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 3,
+            'capacity_per_day' => 4,
+            'state' => 'draft',
+            'show_only_first_waitlist_child' => '1',
+            'custom_text' => 'Levin always comes Tue Thu Fri',
+        ]);
+
+        $this->assertRedirect(['controller' => 'Schedules', 'action' => 'view', $schedule->id]);
+
+        $schedules = $this->getTableLocator()->get('Schedules');
+        $updated = $schedules->get($schedule->id);
+        $this->assertSame('Levin always comes Tue Thu Fri', $updated->custom_text);
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/generate-report/' . $schedule->id);
+
+        $this->assertResponseOk();
+        $body = (string)$this->_response->getBody();
+
+        $waitlistStart = strpos($body, '<div class="waitlist-box">');
+        $this->assertNotFalse($waitlistStart);
+        $customTextPos = strpos($body, 'Levin always comes Tue Thu Fri', $waitlistStart);
+        $this->assertNotFalse($customTextPos);
+        $this->assertStringContainsString('<div class="custom-text"', substr($body, $waitlistStart, $customTextPos - $waitlistStart + 200));
+    }
+
+    /**
+     * Test that the report shows no custom text element when the field is empty.
+     *
+     * @return void
+     */
+    public function testReportShowsNoCustomTextWhenEmpty(): void
+    {
+        $user = $this->createAndLoginUser('report-no-custom-text@test.com');
+        $schedule = $this->createSchedule($user->id, true);
+        $this->createWaitlistChildren($schedule->id, 5);
+
+        $this->session(['Config.language' => 'en']);
+        $this->get('/schedules/generate-report/' . $schedule->id);
+
+        $this->assertResponseOk();
+        $this->assertStringNotContainsString('<div class="custom-text"', (string)$this->_response->getBody());
+    }
+
+    /**
      * Create user with organization membership and log in.
      *
      * @param string $email User email

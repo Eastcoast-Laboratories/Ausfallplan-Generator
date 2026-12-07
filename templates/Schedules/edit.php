@@ -49,6 +49,13 @@ $this->assign('title', __('Edit Schedule'));
                 'type' => 'checkbox',
                 'help' => __('Hides the children-per-day rows and day sums in the plan preview and PDF/print output. Day boxes become compact and waitlist counts stay unchanged.')
             ]);
+            echo $this->Form->control('custom_text', [
+                'label' => __("Extra, e.g. 'Levin always comes Tue Thu Fri'"),
+                'type' => 'textarea',
+                'rows' => 2,
+                'required' => false,
+                'help' => __('This text is shown below the waitlist in the report.')
+            ]);
             echo $this->Form->control('state', [
                 'options' => ['draft' => __('Draft'), 'final' => __('Final')],
             ]);

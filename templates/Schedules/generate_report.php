@@ -417,6 +417,9 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                         </div>
                     <?php endif; ?>
                 </div>
+                <?php if (!empty($schedule->custom_text)): ?>
+                    <div class="custom-text" style="margin-top: 4px; font-size: 10px; padding: 4px 2px; border-top: 1px solid #ddd;"><?= nl2br(h($schedule->custom_text)) ?></div>
+                <?php endif; ?>
             </div>
             <?php if (!empty($alwaysAtEnd)): ?>
             <div class="always-end-box">
