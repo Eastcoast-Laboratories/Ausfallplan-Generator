@@ -397,17 +397,6 @@ class SchedulesController extends AppController
             return;
         }
         
-        // Persist seed from the edit form when it was submitted with the shuffle request
-        $submittedSeed = $this->request->getData('seed');
-        if ($submittedSeed !== null) {
-            $schedule->shuffle_seed = $submittedSeed === '' ? null : (int)$submittedSeed;
-        }
-
-        // A configured seed makes the shuffle deterministic, empty seed stays fully random
-        if ($schedule->shuffle_seed !== null) {
-            mt_srand((int)$schedule->shuffle_seed);
-        }
-
         // Generate new shuffled sequences for BOTH locales
         $reportService = new \App\Service\ReportService();
         $newSequenceDE = $reportService->generateAnimalNamesSequence('de');

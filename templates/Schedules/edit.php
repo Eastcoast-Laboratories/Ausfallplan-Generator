@@ -38,6 +38,13 @@ $this->assign('title', __('Edit Schedule'));
                 'min' => 1,
                 'help' => __('Maximum number of children that can be assigned per day')
             ]);
+            echo $this->Form->control('shuffle_seed', [
+                'label' => __('Initial seed'),
+                'type' => 'number',
+                'min' => 0,
+                'required' => false,
+                'help' => __('Controls the order of children in the plan. Same seed always produces the same plan arrangement. Leave empty for the default order.')
+            ]);
             echo $this->Form->control('days_count', [
                 'label' => __('Number of Days'),
                 'type' => 'number',
@@ -71,14 +78,6 @@ $this->assign('title', __('Edit Schedule'));
             <p class="help"><?= __('These animal names will be used as day labels in reports. Only shows as many names as days in the schedule.') ?></p>
             
             <div style="margin-bottom: 1rem;">
-                <?= $this->Form->control('shuffle_seed', [
-                    'label' => __('Initial seed'),
-                    'type' => 'number',
-                    'min' => 0,
-                    'required' => false,
-                    'id' => 'shuffle-seed',
-                    'help' => __('Same seed always produces the same animal name order when shuffling. Leave empty for a fully random shuffle.')
-                ]) ?>
                 <button type="button" id="shuffle-animal-names-btn" class="button button-outline">
                     <?= __('🎲 Shuffle Names') ?>
                 </button>
@@ -166,17 +165,11 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             try {
-                const shuffleData = new FormData();
-                const seedInput = document.getElementById('shuffle-seed');
-                if (seedInput) {
-                    shuffleData.append('seed', seedInput.value);
-                }
                 const response = await fetch('<?= $this->Url->build(['action' => 'shuffleAnimalNames', $schedule->id]) ?>', {
                     method: 'POST',
                     headers: {
                         'X-CSRF-Token': '<?= $this->request->getAttribute('csrfToken') ?>'
                     },
-                    body: shuffleData
                 });
                 
                 if (response.ok) {

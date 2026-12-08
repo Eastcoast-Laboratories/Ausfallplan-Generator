@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Service\ReportService;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
 /**
- * Tests the configurable shuffle seed for animal name sequences in schedule settings.
+ * Tests the configurable shuffle seed for the plan arrangement in schedule settings.
  */
 class ScheduleShuffleSeedTest extends TestCase
 {
@@ -41,87 +42,144 @@ class ScheduleShuffleSeedTest extends TestCase
     }
 
     /**
-     * Shuffling twice with the same seed must produce identical sequences and persist the seed.
+     * The seed can be edited through the schedule settings form.
      *
      * @return void
      */
-    public function testSameSeedProducesSameShuffle(): void
+    public function testEditPersistsShuffleSeed(): void
     {
-        $user = $this->createAndLoginUser('seed-test@test.com');
+        $user = $this->createAndLoginUser('seed-edit@test.com');
         $schedule = $this->createSchedule($user->id);
 
-        $this->post('/schedules/shuffleAnimalNames/' . $schedule->id, ['seed' => '42']);
-        $this->assertResponseOk();
-
-        $schedules = $this->getTableLocator()->get('Schedules');
-        $first = $schedules->get($schedule->id);
-        $this->assertSame(42, (int)$first->shuffle_seed);
-        $firstSequence = $first->animal_names_sequence;
-        $this->assertNotEmpty($firstSequence);
-
-        $this->post('/schedules/shuffleAnimalNames/' . $schedule->id, ['seed' => '42']);
-        $this->assertResponseOk();
-
-        $second = $schedules->get($schedule->id);
-        $this->assertSame($firstSequence, $second->animal_names_sequence);
-    }
-
-    /**
-     * Different seeds should produce different sequences.
-     *
-     * @return void
-     */
-    public function testDifferentSeedsProduceDifferentShuffles(): void
-    {
-        $user = $this->createAndLoginUser('seed-diff@test.com');
-        $schedule = $this->createSchedule($user->id);
-
-        $this->post('/schedules/shuffleAnimalNames/' . $schedule->id, ['seed' => '1']);
-        $this->assertResponseOk();
-        $schedules = $this->getTableLocator()->get('Schedules');
-        $seqOne = $schedules->get($schedule->id)->animal_names_sequence;
-
-        $this->post('/schedules/shuffleAnimalNames/' . $schedule->id, ['seed' => '2']);
-        $this->assertResponseOk();
-        $seqTwo = $schedules->get($schedule->id)->animal_names_sequence;
-
-        $this->assertNotSame($seqOne, $seqTwo);
-    }
-
-    /**
-     * An empty seed clears the stored seed.
-     *
-     * @return void
-     */
-    public function testEmptySeedClearsStoredSeed(): void
-    {
-        $user = $this->createAndLoginUser('seed-clear@test.com');
-        $schedule = $this->createSchedule($user->id);
-
-        $this->post('/schedules/shuffleAnimalNames/' . $schedule->id, ['seed' => '42']);
-        $this->assertResponseOk();
-        $schedules = $this->getTableLocator()->get('Schedules');
-        $this->assertSame(42, (int)$schedules->get($schedule->id)->shuffle_seed);
-
-        $this->post('/schedules/shuffleAnimalNames/' . $schedule->id, ['seed' => '']);
-        $this->assertResponseOk();
-        $this->assertNull($schedules->get($schedule->id)->shuffle_seed);
-    }
-
-    /**
-     * The edit form renders the seed input field.
-     *
-     * @return void
-     */
-    public function testEditFormContainsSeedField(): void
-    {
-        $user = $this->createAndLoginUser('seed-form@test.com');
-        $schedule = $this->createSchedule($user->id);
-
-        $this->session(['Config.language' => 'en']);
         $this->get('/schedules/edit/' . $schedule->id);
         $this->assertResponseOk();
         $this->assertResponseContains('name="shuffle_seed"');
+
+        $this->post('/schedules/edit/' . $schedule->id, [
+            'title' => 'Shuffle Seed Test Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 3,
+            'capacity_per_day' => 4,
+            'state' => 'draft',
+            'shuffle_seed' => '42',
+        ]);
+
+        $this->assertRedirect(['controller' => 'Schedules', 'action' => 'view', $schedule->id]);
+
+        $schedules = $this->getTableLocator()->get('Schedules');
+        $this->assertSame(42, (int)$schedules->get($schedule->id)->shuffle_seed);
+    }
+
+    /**
+     * The same seed must produce the same day arrangement across report generations.
+     *
+     * @return void
+     */
+    public function testSameSeedProducesSameArrangement(): void
+    {
+        $scheduleId = $this->createScheduleWithChildren(42);
+        $service = new ReportService();
+
+        $first = $this->arrangementFingerprint($service->generateReportData($scheduleId, 5));
+        $second = $this->arrangementFingerprint($service->generateReportData($scheduleId, 5));
+
+        $this->assertSame($first, $second);
+    }
+
+    /**
+     * Different seeds must produce different day arrangements.
+     *
+     * @return void
+     */
+    public function testDifferentSeedsProduceDifferentArrangements(): void
+    {
+        $service = new ReportService();
+
+        $firstSchedule = $this->createScheduleWithChildren(1);
+        $first = $this->arrangementFingerprint($service->generateReportData($firstSchedule, 5));
+
+        $secondSchedule = $this->createScheduleWithChildren(2);
+        $second = $this->arrangementFingerprint($service->generateReportData($secondSchedule, 5));
+
+        $this->assertNotSame($first, $second);
+    }
+
+    /**
+     * Without a seed the arrangement follows the organization order.
+     *
+     * @return void
+     */
+    public function testEmptySeedKeepsOrganizationOrder(): void
+    {
+        $scheduleId = $this->createScheduleWithChildren(null);
+        $service = new ReportService();
+
+        $result = $service->generateReportData($scheduleId, 5);
+        $firstDayNames = array_map(function($c) {
+            return $c['child']->name;
+        }, $result['days'][0]['children']);
+
+        $this->assertSame('Alpha', $firstDayNames[0]);
+    }
+
+    /**
+     * Serialize the day arrangement for comparison.
+     *
+     * @param array $reportData Report data
+     * @return string Fingerprint
+     */
+    private function arrangementFingerprint(array $reportData): string
+    {
+        $parts = [];
+        foreach ($reportData['days'] as $day) {
+            $names = array_map(function($c) {
+                return $c['child']->name;
+            }, $day['children']);
+            $parts[] = implode(',', $names);
+        }
+
+        return implode('|', $parts);
+    }
+
+    /**
+     * Create a schedule with six ordered children and a seed.
+     *
+     * @param int|null $seed Shuffle seed
+     * @return int Schedule ID
+     */
+    private function createScheduleWithChildren(?int $seed): int
+    {
+        $schedulesTable = $this->getTableLocator()->get('Schedules');
+        $schedule = $schedulesTable->newEntity([
+            'organization_id' => 1,
+            'user_id' => 1,
+            'title' => 'Seed Arrangement Schedule',
+            'starts_on' => '2025-12-01',
+            'ends_on' => '2025-12-31',
+            'days_count' => 5,
+            'capacity_per_day' => 3,
+            'state' => 'draft',
+            'animal_names_sequence' => '',
+            'shuffle_seed' => $seed,
+        ]);
+        $schedulesTable->save($schedule);
+
+        $childrenTable = $this->getTableLocator()->get('Children');
+        $names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'];
+        foreach ($names as $index => $name) {
+            $childrenTable->save($childrenTable->newEntity([
+                'organization_id' => 1,
+                'schedule_id' => $schedule->id,
+                'name' => $name,
+                'is_active' => true,
+                'is_integrative' => false,
+                'organization_order' => $index + 1,
+                'waitlist_order' => $index + 1,
+            ]));
+        }
+
+        return $schedule->id;
     }
 
     /**
