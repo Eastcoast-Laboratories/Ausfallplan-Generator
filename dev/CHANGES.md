@@ -1,5 +1,10 @@
 # Change Log
 
+## Dec 8, 2026 12:30 - Seed Controls the Waitlist Order Too
+
+- With a configured seed the waitlist order in the report now follows the shuffled unit order instead of waitlist_order. The first-on-waitlist rotation and the waitlist sidebar use the same seed-controlled order, so both change together when the seed changes. Without a seed everything stays in waitlist_order as before.
+
+
 ## Dec 8, 2026 12:05 - Continuous First-on-Waitlist Rotation
 
 - The first-on-waitlist assignment no longer uses a deferred queue. Children already assigned to a day are skipped in the continuous rotation and lose that turn, matching the documented waitlist process. The deferred queue had starved children at the end of the list: in the real plan Cornell never came up in 10 days while others came up twice.

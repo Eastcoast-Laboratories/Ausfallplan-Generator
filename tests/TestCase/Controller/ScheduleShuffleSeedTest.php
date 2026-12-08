@@ -136,10 +136,15 @@ class ScheduleShuffleSeedTest extends TestCase
             $names = array_map(function($c) {
                 return $c['child']->name;
             }, $day['children']);
-            $parts[] = implode(',', $names);
+            $first = $day['firstOnWaitlistChild'] ? $day['firstOnWaitlistChild']['child']->name : '-';
+            $parts[] = implode(',', $names) . '>' . $first;
         }
 
-        return implode('|', $parts);
+        $waitlistNames = array_map(function($entry) {
+            return $entry['child']->name;
+        }, $reportData['waitlistDisplay']);
+
+        return implode('|', $parts) . '#' . implode(',', $waitlistNames);
     }
 
     /**

@@ -140,7 +140,8 @@ class ReportService
 
         // A configured seed shuffles the child units reproducibly, so the same
         // seed always produces the same plan arrangement
-        if ($schedule->shuffle_seed !== null && count($sortedChildren) > 1) {
+        $seededOrder = $schedule->shuffle_seed !== null && count($sortedChildren) > 1;
+        if ($seededOrder) {
             mt_srand((int)$schedule->shuffle_seed);
             shuffle($sortedChildren);
         }
@@ -183,7 +184,7 @@ class ReportService
         }
 
         // Generate day boxes using sorted children with sibling logic
-        $days = $this->generateDaysWithSiblings($daysCount, $sortedChildren, $schedule->capacity_per_day ?? 9, $animalNamesSequence);
+        $days = $this->generateDaysWithSiblings($daysCount, $sortedChildren, $schedule->capacity_per_day ?? 9, $animalNamesSequence, $seededOrder);
 
         $waitlistChildData = [];
         foreach ($waitlist as $child) {
@@ -193,6 +194,26 @@ class ReportService
                 'sibling_group_id' => $child->sibling_group_id,
             ];
         }
+
+        // With a seed the waitlist display follows the shuffled unit order, so the
+        // sidebar matches the first-on-waitlist rotation exactly
+        if ($seededOrder) {
+            $positionById = [];
+            $position = 0;
+            foreach ($sortedChildren as $unit) {
+                if ($unit['type'] === 'sibling_group') {
+                    foreach ($unit['siblings'] as $sibling) {
+                        $positionById[$sibling['child']->id] = $position++;
+                    }
+                } else {
+                    $positionById[$unit['child']->id] = $position++;
+                }
+            }
+            usort($waitlistChildData, function($a, $b) use ($positionById) {
+                return ($positionById[$a['child']->id] ?? PHP_INT_MAX) <=> ($positionById[$b['child']->id] ?? PHP_INT_MAX);
+            });
+        }
+
         $waitlistDisplay = $this->buildWaitlistDisplayEntries($waitlistChildData);
 
         // Find "always at end" children - those with schedule_id but NO waitlist_order
@@ -330,7 +351,7 @@ class ReportService
      * @param array $animalNamesSequence Animal names sequence by letter
      * @return array Days with children and animal names
      */
-    private function generateDaysWithSiblings(int $daysCount, array $childUnits, int $capacity, array $animalNamesSequence): array
+    private function generateDaysWithSiblings(int $daysCount, array $childUnits, int $capacity, array $animalNamesSequence, bool $keepUnitOrderForWaitlist = false): array
     {
         $days = [];
         $currentIndex = 0;
@@ -367,10 +388,12 @@ class ReportService
             }
         }
         
-        // Sort by waitlist_order ASC
-        usort($waitlistChildren, function($a, $b) {
-            return $a['child']->waitlist_order <=> $b['child']->waitlist_order;
-        });
+        // Sort by waitlist_order ASC unless the seed already determined the order
+        if (!$keepUnitOrderForWaitlist) {
+            usort($waitlistChildren, function($a, $b) {
+                return $a['child']->waitlist_order <=> $b['child']->waitlist_order;
+            });
+        }
         
         // STEP 1: Generate days with children (without firstOnWaitlist yet)
         // Use proper round-robin with overflow queue
