@@ -74,6 +74,12 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             align-self: start;
         }
 
+        <?php if ($schedule->show_only_first_waitlist_child): ?>
+        .days-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        <?php endif; ?>
+
         .day-box.first-waitlist-only .firstOnWaitlist-child {
             font-size: 20px;
         }
@@ -309,7 +315,7 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             $totalDays = count($days);
             $daysInLastRow = $totalDays % 4; // 0 means full row (4 days)
             if ($schedule->show_only_first_waitlist_child) {
-                $explanationColumns = 4;
+                $explanationColumns = 2;
             } else {
                 $explanationColumns = $daysInLastRow === 0 ? 4 : (4 - $daysInLastRow);
                 // A single free column is too narrow, so the box spans the full width on a new row instead

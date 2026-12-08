@@ -1,5 +1,10 @@
 # Change Log
 
+## Dec 8, 2026 14:10 - Compact Mode Uses Two Columns on Screen
+
+- The compact first-waitlist report mode now renders the day grid in two columns on screen too, matching the portrait print layout, instead of spreading the small boxes across four columns. The explanation box spans both columns in compact mode.
+
+
 ## Dec 8, 2026 13:50 - Explanation Box Uses Full Width for Single Free Columns
 
 - In the full children-per-day report the explanation box now spans all four columns on a new row when the last day row has only one free column left, instead of squeezing into that column and overlapping the sidebar. Two- and three-column remainders still render next to the last day boxes. The explanation-wide CSS hack is removed.
