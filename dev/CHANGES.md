@@ -1,5 +1,10 @@
 # Change Log
 
+## Dec 8, 2026 13:50 - Explanation Box Uses Full Width for Single Free Columns
+
+- In the full children-per-day report the explanation box now spans all four columns on a new row when the last day row has only one free column left, instead of squeezing into that column and overlapping the sidebar. Two- and three-column remainders still render next to the last day boxes. The explanation-wide CSS hack is removed.
+
+
 ## Dec 8, 2026 13:00 - Balanced First-on-Waitlist Distribution
 
 - The first-on-waitlist assignment now balances counts instead of following a fixed rotation: each day the eligible child furthest behind its target weight is picked, so every child ends up first equally often, or as equally as possible. Sibling groups count with their family size, a group of two comes up twice as often as a single child. The waitlist sidebar keeps its deliberate waitlist_order sorting. The seed influences tie-breaking between equally ranked candidates, without a seed ties follow the waitlist order. Verified with the real plan: 10 days, every single child exactly once, the sibling group exactly twice.

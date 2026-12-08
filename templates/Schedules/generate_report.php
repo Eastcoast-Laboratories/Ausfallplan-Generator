@@ -183,11 +183,6 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             border: 2px solid #000;
         }
 
-        /* When explanation is only 1-2 columns, extend it to the right beyond grid */
-        .explanation-wide {
-            min-width: 150%;
-        }
-
         .explanation p {
             margin-bottom: 0.5rem;
         }
@@ -315,11 +310,12 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             $daysInLastRow = $totalDays % 4; // 0 means full row (4 days)
             if ($schedule->show_only_first_waitlist_child) {
                 $explanationColumns = 4;
-                $isNarrowExplanation = false;
             } else {
                 $explanationColumns = $daysInLastRow === 0 ? 4 : (4 - $daysInLastRow);
-                // Only a single-column explanation extends beyond the grid, wider boxes stay inside their grid columns
-                $isNarrowExplanation = $explanationColumns === 1;
+                // A single free column is too narrow, so the box spans the full width on a new row instead
+                if ($explanationColumns === 1) {
+                    $explanationColumns = 4;
+                }
             }
             ?>
             <?php foreach ($days as $day): ?>
@@ -370,7 +366,7 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
             <?php endforeach; ?>
             
             <!-- Explanation box - fills remaining columns in last row -->
-            <div class="explanation<?= $isNarrowExplanation ? ' explanation-wide' : '' ?>" style="grid-column: span <?= $explanationColumns ?>;">
+            <div class="explanation" style="grid-column: span <?= $explanationColumns ?>;">
                 <p>
                     <?= __('If places become available due to illness, appointments, etc., parents can fill them via a chatgroup. Work through the waitlist from top to bottom, starting with the child at the bottom of the current day. When you reach the end, start again at the top. Important: The maximum number of counting children of {0} must not be exceeded – integrative children count double. If only one spot becomes available but the next child on the list requires two spots, the child after that moves up temporarily. If additional spots become available later, the order will be adjusted accordingly.', $schedule->capacity_per_day ?? 9) ?>
                     <?php

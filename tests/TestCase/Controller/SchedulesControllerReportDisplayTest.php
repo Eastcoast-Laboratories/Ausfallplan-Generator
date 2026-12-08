@@ -142,7 +142,6 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $this->assertMatchesRegularExpression('/\.day-box\.first-waitlist-only \.firstOnWaitlist-child\s*\{[^}]*font-size:\s*20px;/', $body);
         $this->assertMatchesRegularExpression('/@media print[\s\S]*\.day-box\.first-waitlist-only \.firstOnWaitlist-child\s*\{[^}]*font-size:\s*18px;/', $body);
         $this->assertStringContainsString('class="explanation" style="grid-column: span 4;"', $body);
-        $this->assertStringNotContainsString('class="explanation explanation-wide"', $body);
         $this->assertMatchesRegularExpression('/@media print[\s\S]*@page\s*\{\s*size:\s*portrait;/', $body);
         $this->assertMatchesRegularExpression('/@media print[\s\S]*\.days-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2, 1fr\);/', $body);
         $this->assertMatchesRegularExpression('/@media print[\s\S]*\.explanation\s*\{[^}]*grid-column:\s*span 2 !important;/', $body);
@@ -253,7 +252,7 @@ class SchedulesControllerReportDisplayTest extends TestCase
         $this->assertGreaterThan(0, substr_count($body, 'class="firstOnWaitlist-child"'));
         $this->assertStringNotContainsString('day-box first-waitlist-only', $body);
         $this->assertMatchesRegularExpression('/\.day-box\s*\{[^}]*min-height:\s*180px;/', $body);
-        $this->assertStringContainsString('class="explanation explanation-wide" style="grid-column: span 1;"', $body);
+        $this->assertStringContainsString('class="explanation" style="grid-column: span 4;"', $body);
         $this->assertStringNotContainsString('size: portrait', $body);
         $this->assertStringNotContainsString('repeat(2, 1fr)', $body);
     }
