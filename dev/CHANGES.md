@@ -1,5 +1,14 @@
 # Change Log
 
+## Dec 8, 2026 12:05 - Continuous First-on-Waitlist Rotation
+
+- The first-on-waitlist assignment no longer uses a deferred queue. Children already assigned to a day are skipped in the continuous rotation and lose that turn, matching the documented waitlist process. The deferred queue had starved children at the end of the list: in the real plan Cornell never came up in 10 days while others came up twice.
+
+## Dec 8, 2026 12:00 - Seed Controls the Plan Arrangement
+
+- The shuffle seed now controls the order of children in the plan instead of the animal names. When a seed is set, the child units are shuffled reproducibly before the day rotation is generated, so the same seed always produces the same plan and different seeds produce different plans. Animal name shuffling is fully random again, and the seed field moved from the day names section into the main schedule settings.
+
+
 ## Dec 8, 2026 10:30 - Configurable Shuffle Seed in Schedule Settings
 
 - Schedule settings now offer an initial seed field in the day names section. The seed is sent with the shuffle request, stored on the schedule, and seeds the random number generator before shuffling, so the same seed always produces the same animal name order. Clearing the field returns to fully random shuffles. Migration 20261208100000_AddShuffleSeedToSchedules adds the nullable shuffle_seed column.

@@ -137,6 +137,13 @@ class ReportService
 
         // Get sorted children by organization_order
         $sortedChildren = $this->getSortedChildrenByOrganizationOrder($scheduleId);
+
+        // A configured seed shuffles the child units reproducibly, so the same
+        // seed always produces the same plan arrangement
+        if ($schedule->shuffle_seed !== null && count($sortedChildren) > 1) {
+            mt_srand((int)$schedule->shuffle_seed);
+            shuffle($sortedChildren);
+        }
         
         // Get waitlist children for display
         // Only children with organization_order (exclude children without org_order)
@@ -650,7 +657,6 @@ class ReportService
     ): array {
         $rotation = $this->buildFirstOnWaitlistRotation($waitlistChildren);
         $rotationCount = count($rotation);
-        $deferredQueue = [];
         $currentIndex = 0;
         $assignments = [];
 
@@ -659,29 +665,17 @@ class ReportService
             $selectedChildId = null;
 
             if ($rotationCount > 0) {
-                $remainingDeferredQueue = [];
-                foreach ($deferredQueue as $childId) {
-                    if ($selectedChildId === null && !$this->isChildInDay($childId, $dayChildren)) {
+                // Continuous rotation: children already assigned to the day are
+                // skipped and lose their turn in this cycle
+                $scannedCount = 0;
+                while ($scannedCount < $rotationCount) {
+                    $childId = $rotation[$currentIndex];
+                    $currentIndex = ($currentIndex + 1) % $rotationCount;
+                    $scannedCount++;
+
+                    if (!$this->isChildInDay($childId, $dayChildren)) {
                         $selectedChildId = $childId;
-                    } else {
-                        $remainingDeferredQueue[] = $childId;
-                    }
-                }
-                $deferredQueue = $remainingDeferredQueue;
-
-                if ($selectedChildId === null) {
-                    $scannedCount = 0;
-                    while ($scannedCount < $rotationCount) {
-                        $childId = $rotation[$currentIndex];
-                        $currentIndex = ($currentIndex + 1) % $rotationCount;
-                        $scannedCount++;
-
-                        if ($this->isChildInDay($childId, $dayChildren)) {
-                            $deferredQueue[] = $childId;
-                        } else {
-                            $selectedChildId = $childId;
-                            break;
-                        }
+                        break;
                     }
                 }
             }

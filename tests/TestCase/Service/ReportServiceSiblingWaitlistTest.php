@@ -43,19 +43,29 @@ class ReportServiceSiblingWaitlistTest extends TestCase
 
         $this->assertSame([
             'Nahla',
-            'Hava',
-            'Alis',
-            'Ben',
-            'Ezra',
-            'Levin',
-            'Nahla',
-            'Eleutherius',
-            'Noah',
             'Lene',
-            'Cornell',
+            'Levin',
+            'Ben',
+            'Hava',
+            'Levin',
+            'Hava',
+            'Ezra',
+            'Noah',
+            'Ezra',
+            'Eleutherius',
         ], $firstOnWaitlistNames);
         $this->assertNotContains('Ziya', $firstOnWaitlistNames);
-        $this->assertSame(2, count(array_keys($firstOnWaitlistNames, 'Nahla', true)));
+
+        // A first-on-waitlist child must never be assigned to that day already
+        foreach ($result['days'] as $day) {
+            if (!$day['firstOnWaitlistChild']) {
+                continue;
+            }
+            $dayChildIds = array_map(function($c) {
+                return $c['child']->id;
+            }, $day['children']);
+            $this->assertNotContains($day['firstOnWaitlistChild']['child']->id, $dayChildIds);
+        }
 
         $waitlistDisplayNames = [];
         foreach ($result['waitlistDisplay'] as $entry) {
