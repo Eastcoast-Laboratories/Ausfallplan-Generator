@@ -42,17 +42,17 @@ class ReportServiceSiblingWaitlistTest extends TestCase
         }
 
         $this->assertSame([
-            'Nahla',
-            'Hava',
-            'Alis',
-            'Ben',
-            'Ezra',
             'Levin',
             'Lene',
+            'Cornell',
+            'Ben',
             'Eleutherius',
+            'Alis',
+            'Nahla',
+            'Ezra',
             'Noah',
             'Nahla',
-            'Cornell',
+            'Hava',
         ], $firstOnWaitlistNames);
         $this->assertNotContains('Ziya', $firstOnWaitlistNames);
 

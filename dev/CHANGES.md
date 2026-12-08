@@ -1,5 +1,10 @@
 # Change Log
 
+## Dec 8, 2026 14:30 - Best-of-50 First-on-Waitlist Optimization
+
+- The first-on-waitlist assignment now simulates 50 greedy passes with different tie-breaking randomness and keeps the pass with the smallest squared deviation from the proportional target counts. The single greedy pass was short-sighted: depending on the seed some children came up twice while the sibling group or other children never came up, although a balanced assignment existed. The result is deterministic per seed. Also added the missing German translations for Display Name and Postal Code in the child forms.
+
+
 ## Dec 8, 2026 14:10 - Compact Mode Uses Two Columns on Screen
 
 - The compact first-waitlist report mode now renders the day grid in two columns on screen too, matching the portrait print layout, instead of spreading the small boxes across four columns. The explanation box spans both columns in compact mode.

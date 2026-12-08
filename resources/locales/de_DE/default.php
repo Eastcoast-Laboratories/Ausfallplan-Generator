@@ -618,6 +618,8 @@ return [
     "Extra, e.g. 'Levin always comes Tue Thu Fri'" => "Extra, z.b. 'Levin kommt Di., Do. und Fr. immer",
     'This text is shown below the waitlist in the report.' => 'Dieser Text wird unter der Nachrückliste im Plan angezeigt.',
     'Initial seed' => 'Sortierungs-Zufallsfaktor',
+    'Display Name (for Reports)' => 'Anzeigename (für Pläne)',
+    'Postal Code' => 'Postleitzahl',
     'Controls the order of children in the plan. Same seed always produces the same plan arrangement. Leave empty for the default order.' => 'Steuert die Reihenfolge der Kinder im Plan. Gleicher Seed erzeugt immer dieselbe Plananordnung. Leer lassen für die Standardreihenfolge.',
     'If one of the pair children would be the last in line on a day, the parents must agree which of the two will come.' => 'Falls eines der Paar-Kinder als letztes an einem Tag dran wäre, müssen sich die Eltern absprechen, welches der beiden kommt.',
 ];

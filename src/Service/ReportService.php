@@ -145,6 +145,7 @@ class ReportService
             mt_srand((int)$schedule->shuffle_seed);
             shuffle($sortedChildren);
         }
+        $assignmentSeed = (int)($schedule->shuffle_seed ?? 0);
         
         // Get waitlist children for display
         // Only children with organization_order (exclude children without org_order)
@@ -184,7 +185,7 @@ class ReportService
         }
 
         // Generate day boxes using sorted children with sibling logic
-        $days = $this->generateDaysWithSiblings($daysCount, $sortedChildren, $schedule->capacity_per_day ?? 9, $animalNamesSequence, $seededOrder);
+        $days = $this->generateDaysWithSiblings($daysCount, $sortedChildren, $schedule->capacity_per_day ?? 9, $animalNamesSequence, $assignmentSeed);
 
         $waitlistChildData = [];
         foreach ($waitlist as $child) {
@@ -332,7 +333,7 @@ class ReportService
      * @param array $animalNamesSequence Animal names sequence by letter
      * @return array Days with children and animal names
      */
-    private function generateDaysWithSiblings(int $daysCount, array $childUnits, int $capacity, array $animalNamesSequence, bool $seededTieBreak = false): array
+    private function generateDaysWithSiblings(int $daysCount, array $childUnits, int $capacity, array $animalNamesSequence, int $assignmentSeed = 0): array
     {
         $days = [];
         $currentIndex = 0;
@@ -477,7 +478,7 @@ class ReportService
             $daysCount,
             $days,
             $waitlistChildren,
-            $seededTieBreak
+            $assignmentSeed
         );
         
         // Apply assignments to days
@@ -657,7 +658,7 @@ class ReportService
         int $daysCount,
         array $days,
         array $waitlistChildren,
-        bool $seededTieBreak = false
+        int $assignmentSeed = 0
     ): array {
         // Candidates in waitlist order: singles weigh 1, the first sibling of a
         // group represents the whole group and weighs the group size
@@ -669,58 +670,79 @@ class ReportService
             $candidates[] = [
                 'child_id' => $entry['child']->id,
                 'weight' => max(1, $entry['sibling_group_size']),
-                'count' => 0,
             ];
         }
-        $assignments = [];
 
-        for ($i = 0; $i < $daysCount; $i++) {
-            $dayChildren = $days[$i]['children'] ?? [];
-            $selectedChildId = null;
+        // A single greedy pass is short-sighted, so several passes with different
+        // tie-breaking randomness are simulated and the best balanced one wins
+        $bestAssignments = null;
+        $bestScore = null;
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            mt_srand($assignmentSeed * 1000 + $attempt + 1);
+            $assignments = [];
+            $counts = array_fill(0, count($candidates), 0);
 
-            // Pick the eligible candidate whose selection count is furthest
-            // behind its weight, so every child is first equally often in
-            // proportion to its family size
-            $bestIndices = [];
-            $bestLeft = null;
-            $bestRight = null;
-            foreach ($candidates as $index => $candidate) {
-                if ($this->isChildInDay($candidate['child_id'], $dayChildren)) {
-                    continue;
+            for ($i = 0; $i < $daysCount; $i++) {
+                $dayChildren = $days[$i]['children'] ?? [];
+                $selectedIndex = null;
+                $bestIndices = [];
+                $bestLeft = null;
+                $bestRight = null;
+                foreach ($candidates as $index => $candidate) {
+                    if ($this->isChildInDay($candidate['child_id'], $dayChildren)) {
+                        continue;
+                    }
+                    if ($bestIndices === []) {
+                        $bestIndices = [$index];
+                        $bestLeft = $counts[$index];
+                        $bestRight = $candidate['weight'];
+                        continue;
+                    }
+                    $left = $counts[$index] * $bestRight;
+                    $right = $bestLeft * $candidate['weight'];
+                    if ($left < $right) {
+                        $bestIndices = [$index];
+                        $bestLeft = $counts[$index];
+                        $bestRight = $candidate['weight'];
+                    } elseif ($left === $right) {
+                        $bestIndices[] = $index;
+                    }
                 }
-                if ($bestIndices === []) {
-                    $bestIndices = [$index];
-                    $bestLeft = $candidate['count'];
-                    $bestRight = $candidate['weight'];
-                    continue;
+
+                if ($bestIndices !== []) {
+                    $selectedIndex = $bestIndices[mt_rand(0, count($bestIndices) - 1)];
+                    $counts[$selectedIndex]++;
                 }
-                $left = $candidate['count'] * $bestRight;
-                $right = $bestLeft * $candidate['weight'];
-                if ($left < $right) {
-                    $bestIndices = [$index];
-                    $bestLeft = $candidate['count'];
-                    $bestRight = $candidate['weight'];
-                } elseif ($left === $right) {
-                    $bestIndices[] = $index;
+                $assignments[] = $selectedIndex;
+            }
+
+            // Score by squared deviation from the proportional target count
+            $totalPicks = array_sum($counts);
+            $totalWeight = 0;
+            foreach ($candidates as $candidate) {
+                $totalWeight += $candidate['weight'];
+            }
+            $score = 0.0;
+            if ($totalPicks > 0 && $totalWeight > 0) {
+                foreach ($candidates as $index => $candidate) {
+                    $expected = $totalPicks * $candidate['weight'] / $totalWeight;
+                    $deviation = $counts[$index] - $expected;
+                    $score += $deviation * $deviation;
                 }
             }
 
-            if ($bestIndices !== []) {
-                if (count($bestIndices) === 1 || !$seededTieBreak) {
-                    $chosenIndex = $bestIndices[0];
-                } else {
-                    $chosenIndex = $bestIndices[mt_rand(0, count($bestIndices) - 1)];
-                }
-                $candidates[$chosenIndex]['count']++;
-                $selectedChildId = $candidates[$chosenIndex]['child_id'];
+            if ($bestScore === null || $score < $bestScore) {
+                $bestScore = $score;
+                $bestAssignments = $assignments;
             }
-
-            $assignments[] = $selectedChildId !== null
-                ? $this->findWaitlistChildById($waitlistChildren, $selectedChildId)
-                : null;
         }
 
-        return $assignments;
+        return array_map(function($selectedIndex) use ($candidates, $waitlistChildren) {
+            if ($selectedIndex === null) {
+                return null;
+            }
+            return $this->findWaitlistChildById($waitlistChildren, $candidates[$selectedIndex]['child_id']);
+        }, $bestAssignments ?? []);
     }
 
     /**
