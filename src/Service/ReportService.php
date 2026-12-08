@@ -195,25 +195,6 @@ class ReportService
             ];
         }
 
-        // With a seed the waitlist display follows the shuffled unit order, so the
-        // sidebar matches the first-on-waitlist rotation exactly
-        if ($seededOrder) {
-            $positionById = [];
-            $position = 0;
-            foreach ($sortedChildren as $unit) {
-                if ($unit['type'] === 'sibling_group') {
-                    foreach ($unit['siblings'] as $sibling) {
-                        $positionById[$sibling['child']->id] = $position++;
-                    }
-                } else {
-                    $positionById[$unit['child']->id] = $position++;
-                }
-            }
-            usort($waitlistChildData, function($a, $b) use ($positionById) {
-                return ($positionById[$a['child']->id] ?? PHP_INT_MAX) <=> ($positionById[$b['child']->id] ?? PHP_INT_MAX);
-            });
-        }
-
         $waitlistDisplay = $this->buildWaitlistDisplayEntries($waitlistChildData);
 
         // Find "always at end" children - those with schedule_id but NO waitlist_order
@@ -351,7 +332,7 @@ class ReportService
      * @param array $animalNamesSequence Animal names sequence by letter
      * @return array Days with children and animal names
      */
-    private function generateDaysWithSiblings(int $daysCount, array $childUnits, int $capacity, array $animalNamesSequence, bool $keepUnitOrderForWaitlist = false): array
+    private function generateDaysWithSiblings(int $daysCount, array $childUnits, int $capacity, array $animalNamesSequence, bool $seededTieBreak = false): array
     {
         $days = [];
         $currentIndex = 0;
@@ -388,12 +369,10 @@ class ReportService
             }
         }
         
-        // Sort by waitlist_order ASC unless the seed already determined the order
-        if (!$keepUnitOrderForWaitlist) {
-            usort($waitlistChildren, function($a, $b) {
-                return $a['child']->waitlist_order <=> $b['child']->waitlist_order;
-            });
-        }
+        // Sort by waitlist_order ASC
+        usort($waitlistChildren, function($a, $b) {
+            return $a['child']->waitlist_order <=> $b['child']->waitlist_order;
+        });
         
         // STEP 1: Generate days with children (without firstOnWaitlist yet)
         // Use proper round-robin with overflow queue
@@ -497,7 +476,8 @@ class ReportService
         $assignments = $this->generateFirstOnWaitlistAssignments(
             $daysCount,
             $days,
-            $waitlistChildren
+            $waitlistChildren,
+            $seededTieBreak
         );
         
         // Apply assignments to days
@@ -676,31 +656,63 @@ class ReportService
     private function generateFirstOnWaitlistAssignments(
         int $daysCount,
         array $days,
-        array $waitlistChildren
+        array $waitlistChildren,
+        bool $seededTieBreak = false
     ): array {
-        $rotation = $this->buildFirstOnWaitlistRotation($waitlistChildren);
-        $rotationCount = count($rotation);
-        $currentIndex = 0;
+        // Candidates in waitlist order: singles weigh 1, the first sibling of a
+        // group represents the whole group and weighs the group size
+        $candidates = [];
+        foreach ($this->buildWaitlistDisplayEntries($waitlistChildren) as $entry) {
+            if ($entry['sibling_group_id'] && $entry['sibling_group_position'] !== 1) {
+                continue;
+            }
+            $candidates[] = [
+                'child_id' => $entry['child']->id,
+                'weight' => max(1, $entry['sibling_group_size']),
+                'count' => 0,
+            ];
+        }
         $assignments = [];
 
         for ($i = 0; $i < $daysCount; $i++) {
             $dayChildren = $days[$i]['children'] ?? [];
             $selectedChildId = null;
 
-            if ($rotationCount > 0) {
-                // Continuous rotation: children already assigned to the day are
-                // skipped and lose their turn in this cycle
-                $scannedCount = 0;
-                while ($scannedCount < $rotationCount) {
-                    $childId = $rotation[$currentIndex];
-                    $currentIndex = ($currentIndex + 1) % $rotationCount;
-                    $scannedCount++;
-
-                    if (!$this->isChildInDay($childId, $dayChildren)) {
-                        $selectedChildId = $childId;
-                        break;
-                    }
+            // Pick the eligible candidate whose selection count is furthest
+            // behind its weight, so every child is first equally often in
+            // proportion to its family size
+            $bestIndices = [];
+            $bestLeft = null;
+            $bestRight = null;
+            foreach ($candidates as $index => $candidate) {
+                if ($this->isChildInDay($candidate['child_id'], $dayChildren)) {
+                    continue;
                 }
+                if ($bestIndices === []) {
+                    $bestIndices = [$index];
+                    $bestLeft = $candidate['count'];
+                    $bestRight = $candidate['weight'];
+                    continue;
+                }
+                $left = $candidate['count'] * $bestRight;
+                $right = $bestLeft * $candidate['weight'];
+                if ($left < $right) {
+                    $bestIndices = [$index];
+                    $bestLeft = $candidate['count'];
+                    $bestRight = $candidate['weight'];
+                } elseif ($left === $right) {
+                    $bestIndices[] = $index;
+                }
+            }
+
+            if ($bestIndices !== []) {
+                if (count($bestIndices) === 1 || !$seededTieBreak) {
+                    $chosenIndex = $bestIndices[0];
+                } else {
+                    $chosenIndex = $bestIndices[mt_rand(0, count($bestIndices) - 1)];
+                }
+                $candidates[$chosenIndex]['count']++;
+                $selectedChildId = $candidates[$chosenIndex]['child_id'];
             }
 
             $assignments[] = $selectedChildId !== null

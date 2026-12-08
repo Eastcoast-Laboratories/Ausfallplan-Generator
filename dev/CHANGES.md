@@ -1,5 +1,10 @@
 # Change Log
 
+## Dec 8, 2026 13:00 - Balanced First-on-Waitlist Distribution
+
+- The first-on-waitlist assignment now balances counts instead of following a fixed rotation: each day the eligible child furthest behind its target weight is picked, so every child ends up first equally often, or as equally as possible. Sibling groups count with their family size, a group of two comes up twice as often as a single child. The waitlist sidebar keeps its deliberate waitlist_order sorting. The seed influences tie-breaking between equally ranked candidates, without a seed ties follow the waitlist order. Verified with the real plan: 10 days, every single child exactly once, the sibling group exactly twice.
+
+
 ## Dec 8, 2026 12:30 - Seed Controls the Waitlist Order Too
 
 - With a configured seed the waitlist order in the report now follows the shuffled unit order instead of waitlist_order. The first-on-waitlist rotation and the waitlist sidebar use the same seed-controlled order, so both change together when the seed changes. Without a seed everything stays in waitlist_order as before.

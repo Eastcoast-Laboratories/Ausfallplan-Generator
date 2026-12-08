@@ -43,18 +43,25 @@ class ReportServiceSiblingWaitlistTest extends TestCase
 
         $this->assertSame([
             'Nahla',
-            'Lene',
-            'Levin',
+            'Hava',
+            'Alis',
             'Ben',
-            'Hava',
+            'Ezra',
             'Levin',
-            'Hava',
-            'Ezra',
-            'Noah',
-            'Ezra',
+            'Lene',
             'Eleutherius',
+            'Noah',
+            'Nahla',
+            'Cornell',
         ], $firstOnWaitlistNames);
         $this->assertNotContains('Ziya', $firstOnWaitlistNames);
+
+        // Balanced distribution: every single child exactly once, the sibling
+        // group exactly twice in proportion to its two members
+        $counts = array_count_values(array_filter($firstOnWaitlistNames));
+        foreach ($counts as $name => $count) {
+            $this->assertSame($name === 'Nahla' ? 2 : 1, $count, $name . ' should be first proportionally often');
+        }
 
         // A first-on-waitlist child must never be assigned to that day already
         foreach ($result['days'] as $day) {
