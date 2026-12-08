@@ -19,6 +19,7 @@ use Cake\ORM\Entity;
  * @property string|null $animal_names_sequence
  * @property bool $show_only_first_waitlist_child
  * @property string|null $custom_text
+ * @property int|null $shuffle_seed
  * @property \Cake\I18n\DateTime $created
  * @property \Cake\I18n\DateTime $modified
  *
@@ -43,6 +44,7 @@ class Schedule extends Entity
         'animal_names_sequence' => true,
         'show_only_first_waitlist_child' => true,
         'custom_text' => true,
+        'shuffle_seed' => true,
         'created' => true,
         'modified' => true,
         'organization' => true,

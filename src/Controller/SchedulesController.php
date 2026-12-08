@@ -397,6 +397,17 @@ class SchedulesController extends AppController
             return;
         }
         
+        // Persist seed from the edit form when it was submitted with the shuffle request
+        $submittedSeed = $this->request->getData('seed');
+        if ($submittedSeed !== null) {
+            $schedule->shuffle_seed = $submittedSeed === '' ? null : (int)$submittedSeed;
+        }
+
+        // A configured seed makes the shuffle deterministic, empty seed stays fully random
+        if ($schedule->shuffle_seed !== null) {
+            mt_srand((int)$schedule->shuffle_seed);
+        }
+
         // Generate new shuffled sequences for BOTH locales
         $reportService = new \App\Service\ReportService();
         $newSequenceDE = $reportService->generateAnimalNamesSequence('de');
@@ -972,7 +983,7 @@ class SchedulesController extends AppController
                         $row[] = $childData['is_integrative'] ? 2 : 1;
                     } elseif ($rowIdx == count($children)) {
                         $firstOnWaitlist = $day['firstOnWaitlistChild'] ?? null;
-                        $row[] = $firstOnWaitlist ? '→ ' . $firstOnWaitlist['child']->name : '';
+                        $row[] = $firstOnWaitlist ? '→ ' . (($firstOnWaitlist['sibling_group_label'] ?? null) ?: $firstOnWaitlist['child']->name) : '';
                         $row[] = '';
                     } elseif ($rowIdx == count($children) + 1) {
                         $row[] = $day['countingChildrenSum'] ?? 0;
@@ -1230,7 +1241,7 @@ class SchedulesController extends AppController
                         $firstOnWaitlist = $day['firstOnWaitlistChild'] ?? null;
                         if ($firstOnWaitlist) {
                             $cellCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . $currentRow;
-                            $sheet->getCell($cellCoord)->setValue($firstOnWaitlist['child']->name);
+                            $sheet->getCell($cellCoord)->setValue(($firstOnWaitlist['sibling_group_label'] ?? null) ?: $firstOnWaitlist['child']->name);
                             // Right-align the name
                             $sheet->getStyle($cellCoord)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
                             // ⬇️ symbol in weight column

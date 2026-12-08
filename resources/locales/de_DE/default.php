@@ -617,5 +617,7 @@ return [
     'Hides the children-per-day rows and day sums in the plan preview and PDF/print output. Day boxes become compact and waitlist counts stay unchanged.' => 'Blendet die Zeilen mit den Kindern pro Tag und die Tagessummen in der Planvorschau und im PDF/Druck aus. Die Tagesfelder werden kompakt und die Zählung in der Nachrückliste bleibt unverändert.',
     "Extra, e.g. 'Levin always comes Tue Thu Fri'" => "Extra, z.b. 'Levin kommt Di., Do. und Fr. immer",
     'This text is shown below the waitlist in the report.' => 'Dieser Text wird unter der Nachrückliste im Plan angezeigt.',
+    'Initial seed' => 'Initialer Seed',
+    'Same seed always produces the same animal name order when shuffling. Leave empty for a fully random shuffle.' => 'Gleicher Seed erzeugt beim Mischen immer dieselbe Tiernamen-Reihenfolge. Leer lassen für ein völlig zufälliges Mischen.',
     'If one of the pair children would be the last in line on a day, the parents must agree which of the two will come.' => 'Falls eines der Paar-Kinder als letztes an einem Tag dran wäre, müssen sich die Eltern absprechen, welches der beiden kommt.',
 ];

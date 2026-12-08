@@ -223,6 +223,7 @@ class ReportService
                 'schedule_id' => $scheduleId,
                 'organization_order IS NOT' => null
             ])
+            ->contain(['SiblingGroups'])
             ->orderBy(['organization_order' => 'ASC'])
             ->all()
             ->toArray();
@@ -335,10 +336,13 @@ class ReportService
                 // Add each sibling individually
                 foreach ($unit['siblings'] as $sib) {
                     if ($sib['child']->waitlist_order !== null) {
+                        $siblingGroupLabel = $sib['child']->sibling_group->label ?? null;
                         $waitlistChildren[] = [
                             'child' => $sib['child'],
                             'is_integrative' => $sib['is_integrative'],
                             'sibling_group_id' => $sib['child']->sibling_group_id,
+                            'sibling_group_label' => $siblingGroupLabel,
+                            'display_name' => $siblingGroupLabel ?: $sib['child']->name,
                         ];
                     }
                 }
@@ -349,6 +353,8 @@ class ReportService
                         'child' => $unit['child'],
                         'is_integrative' => $unit['is_integrative'],
                         'sibling_group_id' => $unit['child']->sibling_group_id,
+                        'sibling_group_label' => null,
+                        'display_name' => $unit['child']->name,
                     ];
                 }
             }

@@ -347,10 +347,14 @@ $this->assign('title', __('FairNestPlan') . ' - ' . h($schedule->title));
                         <?php if ($day['firstOnWaitlistChild']): ?>
                             <div class="firstOnWaitlist-child">
                                 <span class="flag-icon">⬇️</span>
-                                <span class="child-name"
-                                    data-encrypted="<?= h($day['firstOnWaitlistChild']['child']->name_encrypted ?? '') ?>"
-                                    data-iv="<?= h($day['firstOnWaitlistChild']['child']->name_iv ?? '') ?>"
-                                    data-tag="<?= h($day['firstOnWaitlistChild']['child']->name_tag ?? '') ?>"><?= h($day['firstOnWaitlistChild']['child']->name) ?></span> 
+                                <?php if (!empty($day['firstOnWaitlistChild']['sibling_group_label'])): ?>
+                                    <span><?= h($day['firstOnWaitlistChild']['sibling_group_label']) ?></span>
+                                <?php else: ?>
+                                    <span class="child-name"
+                                        data-encrypted="<?= h($day['firstOnWaitlistChild']['child']->name_encrypted ?? '') ?>"
+                                        data-iv="<?= h($day['firstOnWaitlistChild']['child']->name_iv ?? '') ?>"
+                                        data-tag="<?= h($day['firstOnWaitlistChild']['child']->name_tag ?? '') ?>"><?= h($day['firstOnWaitlistChild']['child']->name) ?></span>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
                     </div>

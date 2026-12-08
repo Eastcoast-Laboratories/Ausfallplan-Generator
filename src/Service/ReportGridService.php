@@ -90,7 +90,7 @@ class ReportGridService
                     if ($firstOnWaitlistChild) {
                         $row[] = $this->createCell(
                             self::CELL_FIRSTONWAITLIST,
-                            '→ ' . $firstOnWaitlistChild['child']->name,
+                            '→ ' . (($firstOnWaitlistChild['sibling_group_label'] ?? null) ?: $firstOnWaitlistChild['child']->name),
                             [
                                 'child' => $firstOnWaitlistChild['child'], // Pass full child entity for encryption
                                 'child_id' => $firstOnWaitlistChild['child']->id,

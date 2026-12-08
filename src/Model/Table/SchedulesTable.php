@@ -115,6 +115,10 @@ class SchedulesTable extends Table
             ->maxLength('custom_text', 2000)
             ->allowEmptyString('custom_text');
 
+        $validator
+            ->integer('shuffle_seed')
+            ->allowEmptyString('shuffle_seed');
+
         return $validator;
     }
 }

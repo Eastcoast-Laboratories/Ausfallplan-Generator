@@ -1,5 +1,14 @@
 # Change Log
 
+## Dec 8, 2026 10:30 - Configurable Shuffle Seed in Schedule Settings
+
+- Schedule settings now offer an initial seed field in the day names section. The seed is sent with the shuffle request, stored on the schedule, and seeds the random number generator before shuffling, so the same seed always produces the same animal name order. Clearing the field returns to fully random shuffles. Migration 20261208100000_AddShuffleSeedToSchedules adds the nullable shuffle_seed column.
+
+## Dec 8, 2026 10:00 - Sibling Group Label for First-on-Waitlist Days
+
+- On days where a sibling-group child is first in line from the waitlist, the day footer now shows the sibling group label instead of the child name. CSV export, Excel export, and the report grid output use the same label. The waitlist itself is unchanged.
+
+
 ## Dec 7, 2026 10:15 - Explanation Width in Full Mode
 
 - The explanation box in the full children-per-day report now extends beyond the grid only when it spans a single column. Two- and three-column boxes stay inside their grid columns instead of overlapping the sidebar.

@@ -80,6 +80,20 @@ class ReportServiceSiblingWaitlistTest extends TestCase
         $this->assertSame(1, $nahlaEntry['sibling_group_position']);
         $this->assertSame(2, $nahlaEntry['sibling_group_size']);
         $this->assertSame(2, $ziyaEntry['sibling_group_position']);
+
+        $nahlaDays = array_filter($result['days'], function($day) {
+            return $day['firstOnWaitlistChild'] && $day['firstOnWaitlistChild']['child']->name === 'Nahla';
+        });
+        $this->assertNotEmpty($nahlaDays);
+        foreach ($nahlaDays as $day) {
+            $this->assertSame('Nahla and Ziya', $day['firstOnWaitlistChild']['sibling_group_label']);
+        }
+        $havaDays = array_filter($result['days'], function($day) {
+            return $day['firstOnWaitlistChild'] && $day['firstOnWaitlistChild']['child']->name === 'Hava';
+        });
+        foreach ($havaDays as $day) {
+            $this->assertNull($day['firstOnWaitlistChild']['sibling_group_label']);
+        }
     }
 
     /**

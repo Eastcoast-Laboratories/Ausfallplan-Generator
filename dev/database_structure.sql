@@ -146,6 +146,7 @@ CREATE TABLE `schedules` (
   `animal_names_sequence` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `show_only_first_waitlist_child` tinyint(1) NOT NULL DEFAULT '1',
   `custom_text` text COLLATE utf8mb4_unicode_ci,
+  `shuffle_seed` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `organization_id` (`organization_id`),
   KEY `user_id` (`user_id`),
